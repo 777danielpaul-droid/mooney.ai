@@ -44,7 +44,7 @@ export function Button({
       className={cn(
         "inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap",
         "duration-fast transition-colors",
-        "focus-visible:ring-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none",
+        "focus-visible:ring-accent focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
         "disabled:pointer-events-none disabled:opacity-40",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
@@ -83,7 +83,7 @@ export function IconButton({
       className={cn(
         "inline-flex shrink-0 items-center justify-center",
         "duration-fast transition-colors",
-        "focus-visible:ring-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none",
+        "focus-visible:ring-accent focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
         "disabled:pointer-events-none disabled:opacity-40",
         VARIANT_CLASSES[variant],
         size === "sm" ? "cut cut-sm h-6 w-6" : "cut cut-sm h-8 w-8",

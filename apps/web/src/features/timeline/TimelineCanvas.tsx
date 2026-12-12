@@ -184,7 +184,9 @@ export function TimelineCanvas() {
       fps,
       // Only sampled while playing: a suspended context reports silence, and
       // reading it between plays would just waste a frame's worth of work.
-      levels: useEditorStore.getState().isPlaying ? readBands(visualizerBandCount(size.width)) : null,
+      levels: useEditorStore.getState().isPlaying
+        ? readBands(visualizerBandCount(size.width))
+        : null,
       theme: themeRef.current,
     });
   }, [
@@ -243,8 +245,11 @@ export function TimelineCanvas() {
   useEffect(() => {
     if (size.width === 0 || dragRef.current.kind !== "none") return;
 
-    const { scrollFrame: scroll, pixelsPerFrame: scale, setScrollFrame } =
-      useEditorStore.getState();
+    const {
+      scrollFrame: scroll,
+      pixelsPerFrame: scale,
+      setScrollFrame,
+    } = useEditorStore.getState();
     const visibleFrames = size.width / scale;
     const lead = visibleFrames * 0.1;
 

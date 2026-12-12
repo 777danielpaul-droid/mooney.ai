@@ -96,10 +96,8 @@
 
   /* --- Elevation ------------------------------------------------------- */
   --shadow-panel: 0 1px 2px hsl(0 0% 0% / 0.5);
-  --shadow-popover:
-    0 10px 30px hsl(0 0% 0% / 0.6), 0 0 22px -8px hsl(262 100% 54% / 0.35);
-  --shadow-modal:
-    0 24px 60px hsl(0 0% 0% / 0.7), 0 0 40px -12px hsl(262 100% 54% / 0.4);
+  --shadow-popover: 0 10px 30px hsl(0 0% 0% / 0.6), 0 0 22px -8px hsl(262 100% 54% / 0.35);
+  --shadow-modal: 0 24px 60px hsl(0 0% 0% / 0.7), 0 0 40px -12px hsl(262 100% 54% / 0.4);
 
   /* --- Layout ---------------------------------------------------------- */
   --size-toolbar-height: 48px;
@@ -145,9 +143,24 @@
       hsl(262 100% 60% / 0.06) 72%,
       transparent 85%
     ),
-    radial-gradient(108% 82% at 6% -12%, hsl(262 100% 48% / 0.3), hsl(257 100% 28% / 0.1) 42%, transparent 66%),
-    radial-gradient(108% 82% at 96% 112%, hsl(218 100% 46% / 0.3), hsl(224 100% 26% / 0.1) 42%, transparent 66%),
-    linear-gradient(156deg, hsl(268 80% 4% / 0.94) 0%, hsl(228 80% 4% / 0.96) 50%, hsl(230 100% 1% / 0.98) 100%);
+    radial-gradient(
+      108% 82% at 6% -12%,
+      hsl(262 100% 48% / 0.3),
+      hsl(257 100% 28% / 0.1) 42%,
+      transparent 66%
+    ),
+    radial-gradient(
+      108% 82% at 96% 112%,
+      hsl(218 100% 46% / 0.3),
+      hsl(224 100% 26% / 0.1) 42%,
+      transparent 66%
+    ),
+    linear-gradient(
+      156deg,
+      hsl(268 80% 4% / 0.94) 0%,
+      hsl(228 80% 4% / 0.96) 50%,
+      hsl(230 100% 1% / 0.98) 100%
+    );
 
   --glass-edge:
     inset 0 1px 0 hsl(215 100% 92% / 0.3), inset 1px 0 0 hsl(262 100% 72% / 0.14),

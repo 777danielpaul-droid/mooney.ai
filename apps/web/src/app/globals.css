@@ -95,7 +95,12 @@
 
   /* Mint-to-cyan gradient text for the wordmark. */
   .grad-text {
-    background: linear-gradient(100deg, hsl(150 100% 90%), hsl(168 100% 74%) 42%, hsl(192 100% 76%));
+    background: linear-gradient(
+      100deg,
+      hsl(150 100% 90%),
+      hsl(168 100% 74%) 42%,
+      hsl(192 100% 76%)
+    );
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -128,7 +133,6 @@
     background: transparent;
   }
 }
-
 
 /* --- Ambient neon edge light ---------------------------------------------
  * A soft gradient glow running along all four screen edges, in the app's
@@ -169,8 +173,9 @@
 
 .ambient-edge::after {
   --fade: 7vmin;
-  --fall: rgb(0 0 0 / 1) 0%, rgb(0 0 0 / 0.6) 18%, rgb(0 0 0 / 0.32) 38%,
-    rgb(0 0 0 / 0.13) 60%, rgb(0 0 0 / 0.04) 82%, rgb(0 0 0 / 0) 100%;
+  --fall:
+    rgb(0 0 0 / 1) 0%, rgb(0 0 0 / 0.6) 18%, rgb(0 0 0 / 0.32) 38%, rgb(0 0 0 / 0.13) 60%,
+    rgb(0 0 0 / 0.04) 82%, rgb(0 0 0 / 0) 100%;
   content: "";
   position: absolute;
   inset: 0;
@@ -191,11 +196,7 @@
     100% var(--fade),
     var(--fade) 100%,
     var(--fade) 100%;
-  -webkit-mask-position:
-    top,
-    bottom,
-    left,
-    right;
+  -webkit-mask-position: top, bottom, left, right;
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-composite: source-over;
   mask-image:
@@ -206,11 +207,7 @@
     100% var(--fade),
     var(--fade) 100%,
     var(--fade) 100%;
-  mask-position:
-    top,
-    bottom,
-    left,
-    right;
+  mask-position: top, bottom, left, right;
   mask-repeat: no-repeat;
   mask-composite: add;
 }
@@ -241,8 +238,9 @@
 
 .ambient-box::after {
   --fade: 14px;
-  --fall: rgb(0 0 0 / 1) 0%, rgb(0 0 0 / 0.6) 18%, rgb(0 0 0 / 0.32) 38%,
-    rgb(0 0 0 / 0.13) 60%, rgb(0 0 0 / 0.04) 82%, rgb(0 0 0 / 0) 100%;
+  --fall:
+    rgb(0 0 0 / 1) 0%, rgb(0 0 0 / 0.6) 18%, rgb(0 0 0 / 0.32) 38%, rgb(0 0 0 / 0.13) 60%,
+    rgb(0 0 0 / 0.04) 82%, rgb(0 0 0 / 0) 100%;
   content: "";
   position: absolute;
   inset: 0;
@@ -263,11 +261,7 @@
     100% var(--fade),
     var(--fade) 100%,
     var(--fade) 100%;
-  -webkit-mask-position:
-    top,
-    bottom,
-    left,
-    right;
+  -webkit-mask-position: top, bottom, left, right;
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-composite: source-over;
   mask-image:
@@ -278,11 +272,7 @@
     100% var(--fade),
     var(--fade) 100%,
     var(--fade) 100%;
-  mask-position:
-    top,
-    bottom,
-    left,
-    right;
+  mask-position: top, bottom, left, right;
   mask-repeat: no-repeat;
   mask-composite: add;
 }
