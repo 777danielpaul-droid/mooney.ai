@@ -26,12 +26,13 @@ export function Panel({ title, actions, children, className, bare }: PanelProps)
       {!bare && (
         <header
           className={cn(
-            "border-border-subtle flex h-9 shrink-0 items-center justify-between gap-2 border-b px-3",
+            "border-border-subtle relative flex h-9 shrink-0 items-center justify-between gap-2 border-b px-3",
+            // Lit top edge, like the glass cards on AItoys.tech.
+            "before:pointer-events-none before:absolute before:inset-x-[8%] before:top-0 before:h-px",
+            "before:bg-[linear-gradient(90deg,transparent,hsl(262_100%_78%/0.7)_28%,hsl(210_100%_95%/0.9)_50%,hsl(214_100%_74%/0.75)_72%,transparent)]",
           )}
         >
-          <h2 className="text-text-secondary truncate text-xs font-medium tracking-wide uppercase">
-            {title}
-          </h2>
+          <h2 className="eyebrow truncate">{title}</h2>
           {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
         </header>
       )}

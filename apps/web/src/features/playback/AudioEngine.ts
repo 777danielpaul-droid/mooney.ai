@@ -3,6 +3,7 @@
 import type { Id, ProjectDocument } from "@cutaway/types";
 import type { MediaBlobStore } from "@cutaway/media-engine";
 import { resolveAudioTimeline, type ResolvedAudioClip } from "@cutaway/render-engine";
+import { attachAnalyser } from "./audioMeter";
 
 /**
  * Web Audio playback and the master clock.
@@ -24,6 +25,7 @@ interface ScheduledSource {
 
 export class AudioEngine {
   private context: AudioContext | null = null;
+  private analyser: AnalyserNode | null = null;
   private readonly buffers = new Map<Id, AudioBuffer>();
   private readonly decoding = new Map<Id, Promise<AudioBuffer | null>>();
   private scheduled: ScheduledSource[] = [];
@@ -37,7 +39,23 @@ export class AudioEngine {
    * building one at page load yields a permanently suspended context.
    */
   private ensureContext(): AudioContext {
-    this.context ??= new AudioContext();
+    if (!this.context) {
+      const context = new AudioContext();
+
+      // Every source routes through one analyser on its way to the speakers, so
+      // the timeline can draw exactly what is audible. A pass-through node: it
+      // observes the signal and does not change it.
+      const analyser = context.createAnalyser();
+      // 2048 gives ~21 Hz per bin: enough resolution for the bass bars to
+      // differ from each other on a full-width visualizer.
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.6;
+      analyser.connect(context.destination);
+
+      this.analyser = analyser;
+      attachAnalyser(analyser);
+      this.context = context;
+    }
     return this.context;
   }
 
@@ -135,7 +153,7 @@ export class AudioEngine {
       const gain = context.createGain();
       applyGainEnvelope(gain, clip, when, realDuration, rate);
 
-      source.connect(gain).connect(context.destination);
+      source.connect(gain).connect(this.analyser ?? context.destination);
       // start(when, offset, duration): offset/duration are in source seconds, so
       // the consumed span scales with speed (playbackRate already folds in rate).
       source.start(when, clip.sourceInSeconds, clip.durationSeconds * clip.speed);
@@ -161,6 +179,8 @@ export class AudioEngine {
   destroy(): void {
     this.stopAll();
     this.buffers.clear();
+    attachAnalyser(null);
+    this.analyser = null;
     void this.context?.close();
     this.context = null;
   }

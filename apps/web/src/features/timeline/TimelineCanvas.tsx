@@ -19,7 +19,8 @@ import {
   type ClipRect,
   type TimelineViewport,
 } from "./geometry";
-import { readTheme, renderTimeline, type TimelineTheme } from "./renderer";
+import { readTheme, renderTimeline, visualizerBandCount, type TimelineTheme } from "./renderer";
+import { readBands } from "@/features/playback/audioMeter";
 import {
   hitTestKeyframe,
   moveKeyframesAtFrame,
@@ -181,6 +182,9 @@ export function TimelineCanvas() {
       snapGuideFrame,
       keyframes,
       fps,
+      // Only sampled while playing: a suspended context reports silence, and
+      // reading it between plays would just waste a frame's worth of work.
+      levels: useEditorStore.getState().isPlaying ? readBands(visualizerBandCount(size.width)) : null,
       theme: themeRef.current,
     });
   }, [
@@ -205,6 +209,51 @@ export function TimelineCanvas() {
     const handle = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(handle);
   }, [draw]);
+
+  // While playing, the visualizer must move every display frame, not only when
+  // the playhead crosses a video frame boundary (which is at most 24-60 Hz and
+  // often slower than the screen refresh). A dedicated loop repaints at display
+  // rate; `drawRef` lets it always call the latest `draw` without restarting.
+  const isPlaying = useEditorStore((state) => state.isPlaying);
+  const drawRef = useRef(draw);
+  useEffect(() => {
+    drawRef.current = draw;
+  }, [draw]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    let handle = 0;
+    const loop = () => {
+      drawRef.current();
+      handle = requestAnimationFrame(loop);
+    };
+    handle = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(handle);
+  }, [isPlaying]);
+
+  // --- Follow the playhead -------------------------------------------------
+
+  // Keeps the playhead on screen. Without this, playback walks the playhead off
+  // the right edge and the user can no longer see where they are cutting.
+  //
+  // Depends on `playhead` only; scroll and zoom are read from the store inside
+  // the effect. Reacting to `scrollFrame` as well would snap the view straight
+  // back whenever the user scrolled away on purpose. Skipped while a pointer
+  // gesture is in progress, so scrubbing past the edge does not fight the drag.
+  useEffect(() => {
+    if (size.width === 0 || dragRef.current.kind !== "none") return;
+
+    const { scrollFrame: scroll, pixelsPerFrame: scale, setScrollFrame } =
+      useEditorStore.getState();
+    const visibleFrames = size.width / scale;
+    const lead = visibleFrames * 0.1;
+
+    // Page-flip rather than continuous scroll: the view jumps once per screen,
+    // which stays readable while cutting and avoids redrawing every frame.
+    if (playhead > scroll + visibleFrames - lead || playhead < scroll) {
+      setScrollFrame(playhead - lead);
+    }
+  }, [playhead, size.width]);
 
   // --- Pointer interaction -------------------------------------------------
 
@@ -521,9 +570,13 @@ export function TimelineCanvas() {
         return;
       }
 
+      // The timeline only scrolls horizontally, so a plain mouse wheel (which
+      // reports deltaY only) must scroll it sideways too — otherwise there is
+      // no way to reach later parts of the project without a trackpad. The
+      // dominant axis wins, so a trackpad swipe still behaves naturally.
       const state = useEditorStore.getState();
-      const deltaFrames = event.deltaX / state.pixelsPerFrame;
-      state.setScrollFrame(state.scrollFrame + deltaFrames);
+      const delta = Math.abs(event.deltaX) >= Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      state.setScrollFrame(state.scrollFrame + delta / state.pixelsPerFrame);
     };
 
     canvas.addEventListener("wheel", handleWheel, { passive: false });

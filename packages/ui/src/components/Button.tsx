@@ -13,16 +13,22 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-accent-text hover:bg-accent-hover",
+  // The AItoys.tech solid button: cyan-blue gradient with a lit top edge.
+  primary:
+    "bg-[linear-gradient(120deg,hsl(205_100%_72%),hsl(212_100%_72%)_55%,hsl(196_100%_70%))] " +
+    "text-accent-text shadow-[inset_0_1px_0_hsl(0_0%_100%/0.55)] hover:brightness-110",
   secondary:
-    "bg-surface-raised text-text-primary border border-border-default hover:bg-surface-overlay",
-  ghost: "text-text-secondary hover:bg-surface-raised hover:text-text-primary",
+    "bg-surface-raised text-text-primary border border-border-default hover:bg-surface-overlay " +
+    "hover:border-border-strong",
+  ghost: "text-text-secondary hover:bg-accent-muted hover:text-text-primary",
   danger: "bg-danger text-white hover:opacity-90",
 };
 
+// `cut cut-sm` clips the 45-degree corners. Clipping also removes anything
+// painted outside the box, which is why focus uses an inset ring below.
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-6 px-2 text-xs gap-1 rounded-xs",
-  md: "h-8 px-3 text-sm gap-1.5 rounded-sm",
+  sm: "cut cut-sm h-6 px-2 text-xs gap-1",
+  md: "cut cut-sm h-8 px-3 text-sm gap-1.5",
 };
 
 export function Button({
@@ -38,7 +44,7 @@ export function Button({
       className={cn(
         "inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap",
         "duration-fast transition-colors",
-        "focus-visible:ring-accent focus-visible:ring-2 focus-visible:outline-none",
+        "focus-visible:ring-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none",
         "disabled:pointer-events-none disabled:opacity-40",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
@@ -77,10 +83,10 @@ export function IconButton({
       className={cn(
         "inline-flex shrink-0 items-center justify-center",
         "duration-fast transition-colors",
-        "focus-visible:ring-accent focus-visible:ring-2 focus-visible:outline-none",
+        "focus-visible:ring-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none",
         "disabled:pointer-events-none disabled:opacity-40",
         VARIANT_CLASSES[variant],
-        size === "sm" ? "h-6 w-6 rounded-xs" : "h-8 w-8 rounded-sm",
+        size === "sm" ? "cut cut-sm h-6 w-6" : "cut cut-sm h-8 w-8",
         active && "bg-accent-muted text-accent",
         className,
       )}

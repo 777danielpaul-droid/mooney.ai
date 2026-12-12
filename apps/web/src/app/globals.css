@@ -35,11 +35,72 @@
   }
 
   ::selection {
-    background-color: var(--color-accent-muted);
+    background-color: hsl(262 100% 62% / 0.45);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
   }
 }
 
 @layer utilities {
+  /* --- Glass-On-Silicon (ported from AItoys.tech) ------------------------ */
+
+  /* 45-degree cut corners — the signature silhouette. Size via --c. */
+  .cut {
+    --c: var(--cut);
+    clip-path: polygon(
+      var(--c) 0,
+      calc(100% - var(--c)) 0,
+      100% var(--c),
+      100% calc(100% - var(--c)),
+      calc(100% - var(--c)) 100%,
+      var(--c) 100%,
+      0 calc(100% - var(--c)),
+      0 var(--c)
+    );
+  }
+
+  .cut-sm {
+    --c: var(--cut-sm);
+  }
+
+  /* Smoked Black Pearl glass surface with an inner rim light. */
+  .glass {
+    background: var(--glass);
+    box-shadow: var(--glass-edge);
+  }
+
+  /* Gradient metal frame: wrap a .glass child in a 1px-padded .rim. */
+  .rim {
+    background: var(--rim-dim);
+    padding: 1px;
+  }
+
+  .rim:hover {
+    background: var(--rim);
+  }
+
+  /* Orbitron label: small, spaced, uppercase. */
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: var(--color-mint);
+    text-shadow: 0 0 14px hsl(205 100% 62% / 0.55);
+  }
+
+  /* Mint-to-cyan gradient text for the wordmark. */
+  .grad-text {
+    background: linear-gradient(100deg, hsl(150 100% 90%), hsl(168 100% 74%) 42%, hsl(192 100% 76%));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
   /* Timecodes and numeric fields must not reflow as digits change. */
   .tabular {
     font-family: var(--font-mono);
@@ -65,5 +126,169 @@
 
   .scrollbar-slim::-webkit-scrollbar-track {
     background: transparent;
+  }
+}
+
+
+/* --- Ambient neon edge light ---------------------------------------------
+ * A soft gradient glow running along all four screen edges, in the app's
+ * violet / blue / mint palette. Two layers share one conic gradient: a crisp
+ * 1px neon line on the very edge, and a wide blurred halo just inside it. The
+ * gradient is masked to a frame, so the middle of the screen is never touched,
+ * and the overlay ignores pointer events so it can never block the editor.
+ */
+@property --ambient-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.ambient-edge {
+  --ambient-angle: 0deg;
+  --ambient-gradient: conic-gradient(
+    from var(--ambient-angle) at 50% 50%,
+    hsl(262 100% 68%),
+    hsl(205 100% 70%),
+    hsl(165 100% 74%),
+    hsl(205 100% 70%),
+    hsl(262 100% 68%)
+  );
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  animation: ambient-sweep 14s linear infinite;
+}
+
+/* One soft wash, no line. The conic colour is revealed only through four edge
+ * fades (top, bottom, left, right) that ease out to nothing, so there is no
+ * border to see: the light just thins out toward the middle. */
+.ambient-edge::before {
+  content: none;
+}
+
+.ambient-edge::after {
+  --fade: 7vmin;
+  --fall: rgb(0 0 0 / 1) 0%, rgb(0 0 0 / 0.6) 18%, rgb(0 0 0 / 0.32) 38%,
+    rgb(0 0 0 / 0.13) 60%, rgb(0 0 0 / 0.04) 82%, rgb(0 0 0 / 0) 100%;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(
+    from var(--ambient-angle) at 50% 50%,
+    hsl(262 100% 68%),
+    hsl(205 100% 70%),
+    hsl(165 100% 74%),
+    hsl(205 100% 70%),
+    hsl(262 100% 68%)
+  );
+  opacity: 0.1;
+  -webkit-mask-image:
+    linear-gradient(to bottom, var(--fall)), linear-gradient(to top, var(--fall)),
+    linear-gradient(to right, var(--fall)), linear-gradient(to left, var(--fall));
+  -webkit-mask-size:
+    100% var(--fade),
+    100% var(--fade),
+    var(--fade) 100%,
+    var(--fade) 100%;
+  -webkit-mask-position:
+    top,
+    bottom,
+    left,
+    right;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-composite: source-over;
+  mask-image:
+    linear-gradient(to bottom, var(--fall)), linear-gradient(to top, var(--fall)),
+    linear-gradient(to right, var(--fall)), linear-gradient(to left, var(--fall));
+  mask-size:
+    100% var(--fade),
+    100% var(--fade),
+    var(--fade) 100%,
+    var(--fade) 100%;
+  mask-position:
+    top,
+    bottom,
+    left,
+    right;
+  mask-repeat: no-repeat;
+  mask-composite: add;
+}
+
+@keyframes ambient-sweep {
+  to {
+    --ambient-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-edge {
+    animation: none;
+  }
+}
+
+/* Same ambient light, scoped to one panel (the transport bar under the
+ * preview). Positioned inside its parent instead of the viewport, with a fade
+ * measured in px so it stays a thin hint on a short bar. The parent must be
+ * `relative`. */
+.ambient-box {
+  --ambient-angle: 0deg;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: ambient-sweep 14s linear infinite;
+}
+
+.ambient-box::after {
+  --fade: 14px;
+  --fall: rgb(0 0 0 / 1) 0%, rgb(0 0 0 / 0.6) 18%, rgb(0 0 0 / 0.32) 38%,
+    rgb(0 0 0 / 0.13) 60%, rgb(0 0 0 / 0.04) 82%, rgb(0 0 0 / 0) 100%;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(
+    from var(--ambient-angle) at 50% 50%,
+    hsl(262 100% 68%),
+    hsl(205 100% 70%),
+    hsl(165 100% 74%),
+    hsl(205 100% 70%),
+    hsl(262 100% 68%)
+  );
+  opacity: 0.16;
+  -webkit-mask-image:
+    linear-gradient(to bottom, var(--fall)), linear-gradient(to top, var(--fall)),
+    linear-gradient(to right, var(--fall)), linear-gradient(to left, var(--fall));
+  -webkit-mask-size:
+    100% var(--fade),
+    100% var(--fade),
+    var(--fade) 100%,
+    var(--fade) 100%;
+  -webkit-mask-position:
+    top,
+    bottom,
+    left,
+    right;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-composite: source-over;
+  mask-image:
+    linear-gradient(to bottom, var(--fall)), linear-gradient(to top, var(--fall)),
+    linear-gradient(to right, var(--fall)), linear-gradient(to left, var(--fall));
+  mask-size:
+    100% var(--fade),
+    100% var(--fade),
+    var(--fade) 100%,
+    var(--fade) 100%;
+  mask-position:
+    top,
+    bottom,
+    left,
+    right;
+  mask-repeat: no-repeat;
+  mask-composite: add;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-box {
+    animation: none;
   }
 }

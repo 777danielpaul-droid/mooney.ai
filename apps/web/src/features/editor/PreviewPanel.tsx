@@ -89,7 +89,8 @@ export function PreviewPanel() {
         </div>
       </div>
 
-      <div className="border-border-subtle bg-surface-panel flex h-11 shrink-0 items-center gap-1 border-t px-3">
+      <div className="border-border-subtle bg-surface-panel relative flex h-11 shrink-0 items-center gap-1 border-t px-3">
+        <div className="ambient-box" aria-hidden="true" />
         <span className="tabular text-text-primary w-24 text-sm">
           {formatTimecode(playhead, fps)}
         </span>

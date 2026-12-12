@@ -9,6 +9,7 @@ import { useMediaImportContext } from "@/features/media/MediaImportProvider";
 import { useProject } from "@/features/project/ProjectProvider";
 import { ExportDialog } from "@/features/export/ExportDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
+import { AssistantToolbarControls } from "./AssistantToolbarControls";
 
 export function TopToolbar() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -30,11 +31,8 @@ export function TopToolbar() {
 
   return (
     <header className="border-border-subtle bg-surface-panel flex h-(--size-toolbar-height) shrink-0 items-center gap-1 border-b px-3">
-      <div className="flex items-center gap-2 pr-2">
-        <div className="bg-accent text-accent-text grid h-6 w-6 place-items-center rounded-sm text-xs font-bold">
-          C
-        </div>
-        <span className="text-text-primary text-sm font-semibold">Cutaway</span>
+      <div className="flex items-center pr-2">
+        <span className="grad-text font-display text-sm font-bold tracking-wide">HIT-Studios</span>
       </div>
 
       <div className="bg-border-subtle mx-1 h-5 w-px" />
@@ -117,6 +115,10 @@ export function TopToolbar() {
       <IconButton size="sm" label="Save project to a file" onClick={downloadProject}>
         <Save size={14} />
       </IconButton>
+
+      <div className="bg-border-subtle mx-1 h-5 w-px" />
+      <AssistantToolbarControls />
+      <div className="bg-border-subtle mx-1 h-5 w-px" />
 
       <ExportButton />
     </header>

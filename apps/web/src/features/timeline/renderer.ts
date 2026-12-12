@@ -98,6 +98,12 @@ export interface RenderTimelineArgs {
    */
   keyframes: { clipId: Id; frames: readonly Frame[] } | null;
   fps: number;
+  /**
+   * Live spectrum bands (0..1, bass first) for the background visualizer, or
+   * `null` when nothing is sounding. Passed in rather than read here so this
+   * stays a pure function of its arguments.
+   */
+  levels: Float32Array | null;
   theme: TimelineTheme;
 }
 
@@ -109,6 +115,7 @@ export function renderTimeline(args: RenderTimelineArgs): void {
   ctx.fillRect(0, 0, viewport.width, viewport.height);
 
   drawTrackLanes(args);
+  drawVisualizer(args);
   drawGridLines(args);
   drawClips(args);
   drawCaptionLanes(args);
@@ -281,13 +288,33 @@ function drawRuler({ ctx, viewport, theme, fps }: RenderTimelineArgs): void {
   ctx.stroke();
 }
 
+/**
+ * Greys for clip lines, one per track, cycling. Lightness alternates (light,
+ * dark, mid, ...) so neighbouring tracks always differ clearly, while a slight
+ * violet cast keeps them inside the glass palette instead of reading as flat
+ * neutral grey. Tracks, not clip kinds, carry the colour: with several tracks of
+ * the same kind, "which lane is this" is the question the eye is asking.
+ */
+const TRACK_GREYS = [
+  "hsl(250 14% 84%)",
+  "hsl(250 11% 58%)",
+  "hsl(250 13% 72%)",
+  "hsl(250 10% 48%)",
+  "hsl(250 12% 64%)",
+];
+
 function drawClips(args: RenderTimelineArgs): void {
-  const { ctx, clipRects, selectedClipIds, theme } = args;
+  const { ctx, clipRects, layouts, selectedClipIds, theme } = args;
   const selected = new Set(selectedClipIds);
 
   for (const rect of clipRects) {
     const isSelected = selected.has(rect.clip.id);
-    drawClip(ctx, rect, isSelected, theme);
+    const trackIndex = Math.max(
+      0,
+      layouts.findIndex((layout) => layout.track.id === rect.clip.trackId),
+    );
+    const color = TRACK_GREYS[trackIndex % TRACK_GREYS.length] ?? TRACK_GREYS[0]!;
+    drawClip(ctx, rect, isSelected, theme, color);
   }
 }
 
@@ -351,38 +378,88 @@ function drawClip(
   rect: ClipRect,
   isSelected: boolean,
   theme: TimelineTheme,
+  color: string,
 ): void {
   const { clip } = rect;
-  const color = theme.clipColors[clip.content.kind] ?? theme.clipColors.video ?? "#5b6ee0";
 
   const x = Math.round(rect.x);
   const y = Math.round(rect.y) + 1;
   const width = Math.max(2, Math.round(rect.width));
   const height = rect.height - 2;
-  const radius = Math.min(4, width / 2);
 
   ctx.save();
 
   if (clip.hidden) ctx.globalAlpha = 0.4;
+  const baseAlpha = ctx.globalAlpha;
 
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, height, radius);
-  ctx.fillStyle = color;
+  // Clips are glass cards: see-through, so the sound visualizer behind the
+  // timeline still shows, but with enough body to read as an object in front of
+  // it. Three layers do that: a smoked wash that calms the bars directly behind
+  // the card (so the card's edges stay legible against bright bars), a white
+  // frost gradient that is brighter at the top, and a crisp rim plus a specular
+  // line along the top edge. The silhouette uses the app's 45-degree cut
+  // corners. The left/right edges are also the trim handles, so they get an
+  // extra bright cap and keep the full clip height.
+  const cut = Math.max(0, Math.min(5, width / 3, height / 3));
+  const glassPath = (inset: number) => {
+    const l = x + inset;
+    const r = x + width - inset;
+    const t = y + inset;
+    const b = y + height - inset;
+    ctx.beginPath();
+    ctx.moveTo(l + cut, t);
+    ctx.lineTo(r - cut, t);
+    ctx.lineTo(r, t + cut);
+    ctx.lineTo(r, b - cut);
+    ctx.lineTo(r - cut, b);
+    ctx.lineTo(l + cut, b);
+    ctx.lineTo(l, b - cut);
+    ctx.lineTo(l, t + cut);
+    ctx.closePath();
+  };
+
+  // 1. Smoked wash behind the glass.
+  glassPath(0);
+  ctx.globalAlpha = baseAlpha * (isSelected ? 0.3 : 0.24);
+  ctx.fillStyle = "rgb(8, 8, 18)";
   ctx.fill();
 
-  // A darker band at the bottom gives the clip a readable base edge against
-  // the lane behind it without needing a full border.
-  ctx.globalAlpha *= 0.25;
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(x, y + height - 3, width, 3);
-  ctx.globalAlpha = clip.hidden ? 0.4 : 1;
+  // 2. Frost: lighter at the top, almost clear at the bottom.
+  const frost = ctx.createLinearGradient(0, y, 0, y + height);
+  frost.addColorStop(0, `rgba(255, 255, 255, ${isSelected ? 0.34 : 0.26})`);
+  frost.addColorStop(0.55, `rgba(255, 255, 255, ${isSelected ? 0.15 : 0.1})`);
+  frost.addColorStop(1, `rgba(255, 255, 255, ${isSelected ? 0.1 : 0.05})`);
+  glassPath(0);
+  ctx.globalAlpha = baseAlpha;
+  ctx.fillStyle = frost;
+  ctx.fill();
+
+  // 3. Rim in the track's grey, so lanes stay tellable apart.
+  glassPath(0.5);
+  ctx.globalAlpha = baseAlpha * 0.9;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // 4. Specular line along the top edge, and brighter trim-handle caps.
+  if (width > cut * 2 + 4) {
+    ctx.globalAlpha = baseAlpha * 0.75;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.fillRect(x + cut + 1, y + 1, width - cut * 2 - 2, 1);
+  }
+  ctx.globalAlpha = baseAlpha;
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y + cut, 2, Math.max(0, height - cut * 2));
+  ctx.fillRect(x + width - 2, y + cut, 2, Math.max(0, height - cut * 2));
 
   if (isSelected) {
+    glassPath(0.5);
     ctx.strokeStyle = theme.selection;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(x + 1, y + 1, width - 2, height - 2, radius);
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = theme.selection;
+    ctx.shadowBlur = 6;
     ctx.stroke();
+    ctx.shadowBlur = 0;
   }
 
   // Labels are skipped rather than clipped on narrow clips: a truncated
@@ -399,6 +476,9 @@ function drawClip(
     ctx.font = "500 11px Inter, system-ui, sans-serif";
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
+    // A soft dark halo keeps the label readable over bright visualizer bars.
+    ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
+    ctx.shadowBlur = 3;
     ctx.fillText(clip.name, x + 6, y + 5);
     ctx.restore();
   }
@@ -443,19 +523,86 @@ function drawSnapGuide({ ctx, snapGuideFrame, viewport, theme }: RenderTimelineA
   ctx.setLineDash([]);
 }
 
-function drawPlayhead({ ctx, playhead, viewport, theme }: RenderTimelineArgs): void {
+/** Pixel pitch of one visualizer bar, and the bounds on how many are drawn. */
+const VIS_BAR_PITCH = 5;
+const VIS_BAR_WIDTH = 3;
+const VIS_MIN_BARS = 24;
+const VIS_MAX_BARS = 200;
+
+/** How many bars fit a canvas of this width; shared so the caller samples to match. */
+export function visualizerBandCount(width: number): number {
+  return Math.min(VIS_MAX_BARS, Math.max(VIS_MIN_BARS, Math.floor(width / VIS_BAR_PITCH)));
+}
+
+/**
+ * Sound visualizer, drawn as the timeline's background across its full width.
+ *
+ * Bars grow up and down from a horizontal axis through the middle of the track
+ * area (bass on the left, treble on the right). It is drawn *under* the clips,
+ * which are thin lines for exactly this reason, and above the lane colours.
+ *
+ * All bars go into a single path and are filled once: a glow (shadowBlur) is
+ * costly per draw call, and this runs every display frame during playback.
+ */
+function drawVisualizer({ ctx, viewport, levels }: RenderTimelineArgs): void {
+  const top = RULER_HEIGHT;
+  const bottom = viewport.height;
+  const midY = (top + bottom) / 2;
+  const maxHalf = Math.max(4, (bottom - top) / 2 - 2);
+  const count = visualizerBandCount(viewport.width);
+  const step = viewport.width / count;
+  const idleHalf = 1;
+
+  const gradient = ctx.createLinearGradient(0, midY - maxHalf, 0, midY + maxHalf);
+  gradient.addColorStop(0, "hsl(262 100% 68%)");
+  gradient.addColorStop(0.3, "hsl(205 100% 70%)");
+  gradient.addColorStop(0.5, "hsl(165 100% 74%)");
+  gradient.addColorStop(0.7, "hsl(205 100% 70%)");
+  gradient.addColorStop(1, "hsl(262 100% 68%)");
+
+  ctx.save();
+  ctx.beginPath();
+
+  for (let band = 0; band < count; band++) {
+    const raw = levels && levels.length === count ? (levels[band] ?? 0) : 0;
+    // Treble carries far less energy than bass; a tilt keeps the right side alive.
+    const level = Math.min(1, raw * (1 + (band / count) * 1.6));
+    const half = idleHalf + level * (maxHalf - idleHalf);
+    const x = band * step + (step - VIS_BAR_WIDTH) / 2;
+    ctx.rect(x, midY - half, VIS_BAR_WIDTH, half * 2);
+  }
+
+  // A background, not a foreground: dimmer at rest so a silent timeline stays calm.
+  ctx.globalAlpha = levels ? 0.55 : 0.18;
+  ctx.fillStyle = gradient;
+  ctx.shadowColor = "hsl(205 100% 62% / 0.6)";
+  ctx.shadowBlur = levels ? 10 : 0;
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * The playhead: a thin mint line down the whole timeline, plus its grab head on
+ * the ruler. The sound visualizer lives in the background now, so the playhead
+ * only has to mark the exact frame — and must stay crisp for frame-accurate cuts.
+ */
+function drawPlayhead({ ctx, playhead, viewport }: RenderTimelineArgs): void {
   const x = Math.round(frameToX(playhead, viewport)) + 0.5;
   if (x < -8 || x > viewport.width + 8) return;
 
-  ctx.strokeStyle = theme.playhead;
+  ctx.save();
+  ctx.strokeStyle = "hsl(165 100% 74%)";
   ctx.lineWidth = 1;
+  ctx.shadowColor = "hsl(165 100% 60% / 0.8)";
+  ctx.shadowBlur = 6;
   ctx.beginPath();
   ctx.moveTo(x, 0);
   ctx.lineTo(x, viewport.height);
   ctx.stroke();
+  ctx.restore();
 
   // The head is drawn wide enough to be grabbed, not just seen.
-  ctx.fillStyle = theme.playhead;
+  ctx.fillStyle = "hsl(165 100% 74%)";
   ctx.beginPath();
   ctx.moveTo(x - 6, 0);
   ctx.lineTo(x + 6, 0);
