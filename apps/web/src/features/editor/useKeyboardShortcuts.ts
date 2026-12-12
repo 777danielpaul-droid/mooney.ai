@@ -105,6 +105,14 @@ export function useKeyboardShortcuts(onSave?: () => void): void {
           state.setOutPoint(state.playhead);
           break;
 
+        case "d":
+        case "D":
+          // Cmd/Ctrl+D bookmarks the page in most browsers, so claim it here.
+          if (!event.metaKey && !event.ctrlKey) break;
+          event.preventDefault();
+          state.duplicateSelected();
+          return;
+
         case "Delete":
         case "Backspace":
           event.preventDefault();

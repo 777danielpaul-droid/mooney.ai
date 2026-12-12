@@ -64,6 +64,23 @@ export function splitClip(clip: Clip, atFrame: Frame, newId: Id): [Clip, Clip] |
 }
 
 /**
+ * Copies a clip to `atFrame`, defaulting to directly after the original.
+ *
+ * The copy is deep-cloned so editing its keyframes, masks or effects can never
+ * change the source. It is also detached from the original's trim group and
+ * unlocked, so a duplicate is immediately editable on its own.
+ */
+export function duplicateClip(clip: Clip, newId: Id, atFrame?: Frame): Clip {
+  return {
+    ...structuredClone(clip),
+    id: newId,
+    startFrame: atFrame ?? clip.startFrame + clip.durationFrames,
+    locked: false,
+    groupId: null,
+  };
+}
+
+/**
  * Trims the head of a clip to a new absolute start frame.
  *
  * The clip's *end* stays fixed — this is a trim, not a move. The source

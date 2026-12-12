@@ -93,6 +93,13 @@ keys. Your footage never leaves your machine.
   with Whisper (transformers.js — WebGPU when available, WASM otherwise) behind a
   swappable provider interface, so nothing leaves your machine and no account or
   API key is ever required.
+- **AI video (opt-in)** — the left rail has an AI Video panel that generates
+  clips from a prompt, optional start/end frames (or a still captured straight
+  from the preview at the playhead) or a source video. Agnes Video 2.5 Flash is
+  currently free ($0/second trial, no subscription); Pollinations and OpenCode Zen
+  bill per second, and custom endpoints are also supported. Generated MP4s land
+  in the local media library and at the playhead; nothing is sent unless you press
+  Generate.
 - **Color & effects** — color grading (exposure, contrast, saturation, and more)
   with look presets, plus an open-world effects registry (Gaussian blur, noise,
   and anything a plugin adds).
@@ -181,6 +188,7 @@ pnpm build       # production build
 | `Space`          | Play / pause                     |
 | `←` / `→`        | Step one frame (`Shift` for ten) |
 | `S`              | Split at playhead                |
+| `Cmd/Ctrl` + `D` | Duplicate selection              |
 | `N`              | Toggle snapping                  |
 | `I` / `O`        | Set export in-point / out-point  |
 | `Delete`         | Ripple delete selection          |

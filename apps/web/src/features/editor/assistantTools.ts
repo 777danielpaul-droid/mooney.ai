@@ -146,11 +146,29 @@ function execute(name: string, args: Args): Record<string, unknown> {
       return { ok: true, clips_created: after - before };
     }
 
+    case "duplicate_clips": {
+      const ids = Array.isArray(args.clip_ids)
+        ? args.clip_ids.filter((id) => typeof id === "string")
+        : [];
+      const valid = ids.filter((id) => Boolean(project.entities.clips[id]));
+      if (valid.length === 0) return fail("No matching clips to duplicate.");
+      const before = Object.keys(project.entities.clips).length;
+      store.selectClips(valid);
+      store.duplicateSelected();
+      const after = Object.keys(useEditorStore.getState().project.entities.clips).length;
+      return {
+        ok: after > before,
+        duplicated: after - before,
+        note: "Copies are placed after their originals and left selected.",
+      };
+    }
+
     case "move_clip": {
       const clipId = asString(args.clip_id);
       const startSeconds = asNumber(args.start_seconds);
       const trackId = asString(args.track_id) ?? undefined;
-      if (!clipId || startSeconds === null) return fail('"clip_id" and "start_seconds" are required.');
+      if (!clipId || startSeconds === null)
+        return fail('"clip_id" and "start_seconds" are required.');
       const clip = project.entities.clips[clipId];
       if (!clip) return fail(`No clip with id ${clipId}.`);
       if (clip.locked) return fail("That clip is locked.");
@@ -161,14 +179,18 @@ function execute(name: string, args: Args): Record<string, unknown> {
     }
 
     case "select_clips": {
-      const ids = Array.isArray(args.clip_ids) ? args.clip_ids.filter((id) => typeof id === "string") : [];
+      const ids = Array.isArray(args.clip_ids)
+        ? args.clip_ids.filter((id) => typeof id === "string")
+        : [];
       const valid = ids.filter((id) => Boolean(project.entities.clips[id]));
       store.selectClips(valid);
       return { ok: true, selected: valid, ignored_unknown_ids: ids.length - valid.length };
     }
 
     case "delete_clips": {
-      const ids = Array.isArray(args.clip_ids) ? args.clip_ids.filter((id) => typeof id === "string") : [];
+      const ids = Array.isArray(args.clip_ids)
+        ? args.clip_ids.filter((id) => typeof id === "string")
+        : [];
       const valid = ids.filter((id) => Boolean(project.entities.clips[id]));
       if (valid.length === 0) return fail("No matching clips to delete.");
       const before = Object.keys(project.entities.clips).length;
@@ -233,7 +255,8 @@ function execute(name: string, args: Args): Record<string, unknown> {
 
     case "zoom_timeline": {
       const direction = asString(args.direction);
-      if (direction !== "in" && direction !== "out") return fail('direction must be "in" or "out".');
+      if (direction !== "in" && direction !== "out")
+        return fail('direction must be "in" or "out".');
       store.zoomBy(direction === "in" ? 1.5 : 1 / 1.5);
       return { ok: true };
     }
@@ -308,6 +331,12 @@ export const TOOL_SPECS: PuterToolSpec[] = [
     },
   ),
   tool(
+    "duplicate_clips",
+    "Duplicate clips by id. Each copy is inserted directly after its original and left selected; later clips on that track shift right. Locked clips are skipped.",
+    { clip_ids: { type: "array", items: { type: "string" } } },
+    ["clip_ids"],
+  ),
+  tool(
     "move_clip",
     "Move a clip to a new start time, optionally onto another track.",
     {
@@ -340,12 +369,9 @@ export const TOOL_SPECS: PuterToolSpec[] = [
     { preset: { type: "string", enum: ASPECT_RATIOS.map((option) => option.id) } },
     ["preset"],
   ),
-  tool(
-    "add_track",
-    "Add an empty track.",
-    { kind: { type: "string", enum: ["video", "audio"] } },
-    ["kind"],
-  ),
+  tool("add_track", "Add an empty track.", { kind: { type: "string", enum: ["video", "audio"] } }, [
+    "kind",
+  ]),
   tool(
     "set_track_flag",
     "Lock, hide or mute a track.",
@@ -356,12 +382,9 @@ export const TOOL_SPECS: PuterToolSpec[] = [
     },
     ["track_id", "flag", "value"],
   ),
-  tool(
-    "set_snapping",
-    "Turn timeline snapping on or off.",
-    { enabled: { type: "boolean" } },
-    ["enabled"],
-  ),
+  tool("set_snapping", "Turn timeline snapping on or off.", { enabled: { type: "boolean" } }, [
+    "enabled",
+  ]),
   tool(
     "zoom_timeline",
     "Zoom the timeline in or out.",

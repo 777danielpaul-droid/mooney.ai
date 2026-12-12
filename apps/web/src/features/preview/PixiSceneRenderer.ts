@@ -163,6 +163,19 @@ export class PixiSceneRenderer {
   }
 
   /**
+   * Renders once more and returns the current frame as a PNG data URL.
+   *
+   * WebGL clearing the drawing buffer after compositing would otherwise give a
+   * blank still, so the extra draw and the read happen in the same task. The
+   * captured size is the preview's backing store (display size x pixel ratio),
+   * which is what the user sees on screen.
+   */
+  captureStill(): string {
+    this.app.renderer.render(this.app.stage);
+    return (this.app.canvas as HTMLCanvasElement).toDataURL("image/png");
+  }
+
+  /**
    * Draws a scene.
    *
    * `assets` supplies the blob keys the scene's media ids refer to; the scene

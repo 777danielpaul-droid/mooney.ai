@@ -11,7 +11,14 @@ import type {
   ProjectDocument,
   Track,
 } from "@cutaway/types";
-import { computeDuration, moveClip, rippleDelete, splitClip } from "@cutaway/timeline-engine";
+import {
+  computeDuration,
+  duplicateClip,
+  moveClip,
+  rippleDelete,
+  rippleInsert,
+  splitClip,
+} from "@cutaway/timeline-engine";
 import { retimeBlock, shiftBlock } from "@cutaway/caption-engine";
 import { createClipForAsset, trackKindForAsset } from "@cutaway/media-engine";
 import { createId, createProject, createTrack } from "@cutaway/utils";
@@ -93,6 +100,8 @@ export interface EditorState {
    */
   updateClip: (clipId: Id, updater: (clip: Clip) => Clip, label: string, mergeKey?: string) => void;
   splitAtPlayhead: () => void;
+  /** Duplicates each selected clip directly after itself, ripple-shifting its track. */
+  duplicateSelected: () => void;
   deleteSelected: () => void;
   setTrackFlag: (trackId: Id, flag: "locked" | "hidden" | "muted", value: boolean) => void;
   /** Adds an empty track. Video tracks go on top (front); audio tracks at the bottom. */
@@ -102,8 +111,11 @@ export interface EditorState {
   /** Replaces an asset in place, for late-arriving thumbnails and waveforms. */
   upsertMediaAsset: (asset: MediaAsset) => void;
   removeMediaAsset: (assetId: Id) => void;
-  /** Appends a clip for the asset to the end of a compatible track. */
-  addClipFromAsset: (assetId: Id) => void;
+  /**
+   * Appends a clip for the asset to the end of a compatible track, or places it
+   * at `startFrame` (ripple-shifting later clips on that track).
+   */
+  addClipFromAsset: (assetId: Id, startFrame?: Frame) => void;
 
   /** Adds or replaces a caption track by id. */
   upsertCaptionTrack: (track: CaptionTrackData, label: string) => void;
@@ -314,6 +326,49 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
         withDerived({ ...state.project, entities: { ...state.project.entities, clips } }),
         "Split clip",
       );
+    }),
+
+  duplicateSelected: () =>
+    set((state) => {
+      // Descending within a track: inserting after a later clip first means the
+      // earlier insertions can shift it without invalidating its copy's position.
+      const selected = state.selectedClipIds
+        .map((id) => state.project.entities.clips[id])
+        .filter((clip): clip is Clip => clip !== undefined && !clip.locked)
+        .sort((a, b) => a.trackId.localeCompare(b.trackId) || b.startFrame - a.startFrame);
+      if (selected.length === 0) return state;
+
+      const clips = { ...state.project.entities.clips };
+      let currentTrack: Id | null = null;
+      let trackClips: Clip[] = [];
+      const copyIds: Id[] = [];
+
+      for (const source of selected) {
+        if (source.trackId !== currentTrack) {
+          currentTrack = source.trackId;
+          trackClips = Object.values(clips).filter((clip) => clip.trackId === currentTrack);
+        }
+
+        const insertAt = source.startFrame + source.durationFrames;
+        trackClips = rippleInsert(trackClips, insertAt, source.durationFrames);
+        for (const clip of trackClips) clips[clip.id] = clip;
+
+        const copy = duplicateClip(source, createId("clip"), insertAt);
+        clips[copy.id] = copy;
+        copyIds.push(copy.id);
+        trackClips = [...trackClips, copy];
+      }
+
+      return {
+        // Select the copies so they can be dragged immediately — the originals
+        // stay where the user left them.
+        selectedClipIds: copyIds,
+        ...commit(
+          state,
+          withDerived({ ...state.project, entities: { ...state.project.entities, clips } }),
+          selected.length === 1 ? "Duplicate clip" : `Duplicate ${selected.length} clips`,
+        ),
+      };
     }),
 
   deleteSelected: () =>
@@ -652,7 +707,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       };
     }),
 
-  addClipFromAsset: (assetId) =>
+  addClipFromAsset: (assetId, atFrame) =>
     set((state) => {
       const asset = state.project.entities.media[assetId];
       if (!asset) return state;
@@ -679,7 +734,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const trackClips = Object.values(state.project.entities.clips).filter(
         (clip) => clip.trackId === target.id,
       );
-      const startFrame = computeDuration(trackClips);
+      const startFrame = atFrame ?? computeDuration(trackClips);
 
       const clip = createClipForAsset({
         asset,
@@ -689,17 +744,22 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
         projectResolution: state.project.settings.resolution,
       });
 
+      // An explicit insertion point must make room; appending at the end does not.
+      const shifted =
+        atFrame === undefined
+          ? trackClips
+          : rippleInsert(trackClips, startFrame, clip.durationFrames);
+      const clips = { ...state.project.entities.clips };
+      for (const existing of shifted) clips[existing.id] = existing;
+      clips[clip.id] = clip;
+
       return {
         selectedClipIds: [clip.id],
         ...commit(
           state,
           withDerived({
             ...state.project,
-            entities: {
-              ...state.project.entities,
-              tracks,
-              clips: { ...state.project.entities.clips, [clip.id]: clip },
-            },
+            entities: { ...state.project.entities, tracks, clips },
             trackOrder,
           }),
           "Add clip",

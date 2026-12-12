@@ -2,6 +2,7 @@
 
 import {
   Braces,
+  Copy,
   Magnet,
   Scissors,
   SquareChevronLeft,
@@ -29,6 +30,7 @@ export function TimelinePanel() {
   const zoomBy = useEditorStore((state) => state.zoomBy);
   const toggleSnap = useEditorStore((state) => state.toggleSnap);
   const splitAtPlayhead = useEditorStore((state) => state.splitAtPlayhead);
+  const duplicateSelected = useEditorStore((state) => state.duplicateSelected);
   const deleteSelected = useEditorStore((state) => state.deleteSelected);
   const setInPoint = useEditorStore((state) => state.setInPoint);
   const setOutPoint = useEditorStore((state) => state.setOutPoint);
@@ -49,6 +51,14 @@ export function TimelinePanel() {
 
           <IconButton size="sm" label="Split at playhead (S)" onClick={splitAtPlayhead}>
             <Scissors size={14} />
+          </IconButton>
+          <IconButton
+            size="sm"
+            label="Duplicate selection (Cmd/Ctrl+D)"
+            disabled={selectionCount === 0}
+            onClick={duplicateSelected}
+          >
+            <Copy size={14} />
           </IconButton>
           <IconButton
             size="sm"

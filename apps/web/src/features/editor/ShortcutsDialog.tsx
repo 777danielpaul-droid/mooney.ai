@@ -35,6 +35,7 @@ const GROUPS: { title: string; shortcuts: Shortcut[] }[] = [
     title: "Editing",
     shortcuts: [
       { keys: ["S"], description: "Split the clip at the playhead" },
+      { keys: ["mod", "D"], description: "Duplicate the selection" },
       { keys: ["Delete"], description: "Delete the selection" },
       { keys: ["Esc"], description: "Clear the selection" },
       { keys: ["mod", "Z"], description: "Undo" },

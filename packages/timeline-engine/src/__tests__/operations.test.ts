@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { VideoContent } from "@cutaway/types";
+import { staticValue, type VideoContent } from "@cutaway/types";
 import {
   computeDuration,
+  duplicateClip,
   moveClip,
   rippleDelete,
   rippleInsert,
@@ -62,6 +63,52 @@ describe("splitClip", () => {
 
     expect(left.id).toBe("original");
     expect(right.id).toBe("fresh");
+  });
+});
+
+describe("duplicateClip", () => {
+  it("places the copy directly after the original and keeps its length", () => {
+    const clip = makeClip({ id: "original", startFrame: 10, durationFrames: 100 });
+    const copy = duplicateClip(clip, "copy");
+
+    expect(copy.id).toBe("copy");
+    expect(copy.startFrame).toBe(110);
+    expect(copy.durationFrames).toBe(100);
+    expect(copy.trackId).toBe(clip.trackId);
+    expect(clip.startFrame).toBe(10);
+  });
+
+  it("deep-copies nested data and detaches lock/group state", () => {
+    const clip = makeClip({
+      locked: true,
+      groupId: "group-1",
+      masks: [
+        {
+          id: "mask-1",
+          name: "Mask",
+          enabled: true,
+          shape: {
+            kind: "rectangle",
+            center: staticValue({ x: 0, y: 0 }),
+            size: staticValue({ x: 1, y: 1 }),
+            cornerRadius: staticValue(0),
+            rotation: staticValue(0),
+          },
+          mode: "add",
+          feather: staticValue(0),
+          expand: staticValue(0),
+          opacity: staticValue(1),
+          inverted: false,
+        },
+      ],
+    });
+    const copy = duplicateClip(clip, "copy", 500);
+
+    expect(copy.startFrame).toBe(500);
+    expect(copy.locked).toBe(false);
+    expect(copy.groupId).toBeNull();
+    expect(copy.masks[0]).not.toBe(clip.masks[0]);
+    expect(copy.transform.position).not.toBe(clip.transform.position);
   });
 });
 

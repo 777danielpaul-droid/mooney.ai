@@ -5,6 +5,7 @@ import { resolveScene } from "@cutaway/render-engine";
 import { MediaTextureCache } from "./MediaTextureCache";
 import { PixiSceneRenderer } from "./PixiSceneRenderer";
 import { probeWebGLSupport } from "./webglSupport";
+import { registerPreviewCapture } from "./previewCapture";
 import { useMediaImportContext } from "@/features/media/MediaImportProvider";
 import { useEditorStore } from "@/state/editorStore";
 
@@ -94,6 +95,7 @@ export function PreviewStage({ width, height }: PreviewStageProps) {
         if (disposed) return;
         renderer.setRedrawCallback(() => setTextureEpoch((value) => value + 1));
         rendererRef.current = renderer;
+        registerPreviewCapture(() => rendererRef.current?.captureStill() ?? null);
         setInitError(null);
         setIsReady(true);
       })
@@ -107,6 +109,7 @@ export function PreviewStage({ width, height }: PreviewStageProps) {
       disposed = true;
       setIsReady(false);
       rendererRef.current = null;
+      registerPreviewCapture(null);
       canvas.removeEventListener("webglcontextlost", handleLost);
       canvas.removeEventListener("webglcontextrestored", handleRestored);
 

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Captions, FolderOpen, type LucideIcon } from "lucide-react";
+import { Captions, Clapperboard, FolderOpen, type LucideIcon } from "lucide-react";
 import { Panel, cn } from "@cutaway/ui";
 import { MediaPanel } from "@/features/media/MediaPanel";
 import { CaptionsPanel } from "@/features/captions/CaptionsPanel";
+import { VideoGeneratePanel } from "@/features/video/VideoGeneratePanel";
 
 /**
  * The left rail and its active panel.
@@ -27,6 +28,7 @@ interface SidebarSection {
 
 const SECTIONS: SidebarSection[] = [
   { id: "media", label: "Media", icon: FolderOpen },
+  { id: "video", label: "AI Video", icon: Clapperboard },
   { id: "captions", label: "Captions", icon: Captions },
 ];
 
@@ -67,7 +69,13 @@ export function LeftSidebar() {
 
       <div className="min-w-0 flex-1">
         <Panel title={active.label} className="scrollbar-slim">
-          {active.id === "media" ? <MediaPanel /> : <CaptionsPanel />}
+          {active.id === "media" ? (
+            <MediaPanel />
+          ) : active.id === "video" ? (
+            <VideoGeneratePanel />
+          ) : (
+            <CaptionsPanel />
+          )}
         </Panel>
       </div>
     </div>
