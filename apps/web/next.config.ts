@@ -11,6 +11,16 @@ const nextConfig: NextConfig = {
   output: "export",
 
   /**
+   * Sub-path for hosts that serve the site below the domain root — GitHub Pages
+   * project sites live at `user.github.io/<repo>/`, so every asset URL needs
+   * that prefix or the page loads with no styles and no scripts.
+   *
+   * Opt-in via the environment, set only by the Pages workflow. Local dev and
+   * Vercel stay at the root, where a prefix would break them.
+   */
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined,
+
+  /**
    * Workspace packages ship raw TypeScript rather than a build step — one less
    * thing to run, and edits to a package are reflected instantly in dev.
    * Next must therefore compile them itself.
