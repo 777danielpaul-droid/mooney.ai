@@ -10,7 +10,7 @@
  * so callers can skip pushing a meaningless undo entry.
  */
 
-import type { Clip, Frame, FrameDuration, Id } from "@cutaway/types";
+import type { Clip, Frame, FrameDuration, Id } from "@mooney/types";
 import { rangeOf } from "./range";
 
 /** Minimum clip length. Zero-length clips are unselectable and unrenderable. */
@@ -177,4 +177,77 @@ export function clipsInRange(
       (c) => c.trackId === trackId && c.startFrame < end && c.startFrame + c.durationFrames > start,
     )
     .sort((a, b) => a.startFrame - b.startFrame);
+}
+
+// ---------------------------------------------------------------------------
+// Audio
+// ---------------------------------------------------------------------------
+
+/** True for clips that can carry sound: audio clips and video clips. */
+export function clipCarriesAudio(clip: Clip): boolean {
+  return clip.content.kind === "audio" || clip.content.kind === "video";
+}
+
+/**
+ * Mutes or unmutes a clip's own audio. Returns `null` when the clip carries no
+ * audio or is already in the requested state, so callers skip a no-op undo entry.
+ *
+ * This is the per-clip mute: it silences just this clip and leaves its track
+ * alone, which is what lets one shot be re-voiced while its neighbours keep
+ * their sound.
+ */
+export function setClipMuted(clip: Clip, muted: boolean): Clip | null {
+  const { content } = clip;
+  if (content.kind !== "audio" && content.kind !== "video") return null;
+  if (content.muted === muted) return null;
+  return { ...clip, content: { ...content, muted } };
+}
+
+/**
+ * Splits a video clip's embedded sound into a separate audio clip.
+ *
+ * The video clip is muted (not altered otherwise) and an audio clip with the
+ * same timing, source offset, speed and volume is placed on `audioTrackId`. The
+ * two start out in lock-step but are independent from then on, which is the
+ * point: cut, move or replace the sound without touching the picture.
+ *
+ * Returns `null` for anything that is not an audible video clip.
+ */
+export function detachAudio(
+  clip: Clip,
+  audioClipId: Id,
+  audioTrackId: Id,
+): { video: Clip; audio: Clip } | null {
+  const { content } = clip;
+  if (content.kind !== "video" || content.muted) return null;
+
+  const video: Clip = { ...clip, content: { ...content, muted: true } };
+
+  const audio: Clip = {
+    ...clip,
+    id: audioClipId,
+    name: `${clip.name} (audio)`,
+    trackId: audioTrackId,
+    content: {
+      kind: "audio",
+      mediaId: content.mediaId,
+      sourceInFrame: content.sourceInFrame,
+      speed: content.speed,
+      volume: content.volume,
+      muted: false,
+      fadeInFrames: 0,
+      fadeOutFrames: 0,
+    },
+    // Picture-only properties mean nothing to a sound clip; carrying them over
+    // would only bloat the project file.
+    masks: [],
+    effects: [],
+    grade: null,
+    transitionIn: null,
+    locked: false,
+    hidden: false,
+    groupId: null,
+  };
+
+  return { video, audio };
 }

@@ -1,4 +1,4 @@
-import type { Id } from "@cutaway/types";
+import type { Id } from "@mooney/types";
 
 /**
  * Generates a unique id.

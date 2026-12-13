@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Download, FolderOpen, Import, Keyboard, Redo2, Save, Undo2 } from "lucide-react";
-import { Button, IconButton } from "@cutaway/ui";
-import { ASPECT_RATIOS, resolutionForAspect } from "@cutaway/utils";
+import { Button, IconButton } from "@mooney/ui";
+import { ASPECT_RATIOS, resolutionForAspect } from "@mooney/utils";
 import { useEditorStore } from "@/state/editorStore";
 import { useMediaImportContext } from "@/features/media/MediaImportProvider";
 import { useProject } from "@/features/project/ProjectProvider";
@@ -32,7 +32,9 @@ export function TopToolbar() {
   return (
     <header className="border-border-subtle bg-surface-panel flex h-(--size-toolbar-height) shrink-0 items-center gap-1 border-b px-3">
       <div className="flex items-center pr-2">
-        <span className="grad-text font-display text-sm font-bold tracking-wide">HIT-Studios</span>
+        <span className="grad-text font-display text-sm font-bold tracking-wide">
+          Mooney AI Studios
+        </span>
       </div>
 
       <div className="bg-border-subtle mx-1 h-5 w-px" />
@@ -104,7 +106,7 @@ export function TopToolbar() {
       <input
         ref={projectInputRef}
         type="file"
-        accept=".cutaway,application/json"
+        accept=".mooney,.cutaway,application/json"
         className="hidden"
         onChange={(event) => {
           const file = event.target.files?.[0];

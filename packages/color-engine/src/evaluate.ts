@@ -8,8 +8,8 @@
  * rendering, so preview and export grade identically.
  */
 
-import type { ColorGrade, Vec2 } from "@cutaway/types";
-import { evaluate } from "@cutaway/animation-engine";
+import type { ColorGrade, Vec2 } from "@mooney/types";
+import { evaluate } from "@mooney/animation-engine";
 
 /** A colour wheel resolved to concrete numbers. */
 export interface ResolvedWheel {

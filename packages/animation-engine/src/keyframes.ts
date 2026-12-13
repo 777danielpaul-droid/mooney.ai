@@ -11,8 +11,8 @@
  * ever has to re-sort on the hot path.
  */
 
-import type { Animatable, AnimatedValue, Easing, Frame, Keyframe } from "@cutaway/types";
-import { EASING_LINEAR } from "@cutaway/types";
+import type { Animatable, AnimatedValue, Easing, Frame, Keyframe } from "@mooney/types";
+import { EASING_LINEAR } from "@mooney/types";
 
 /** Inserts sorted, or replaces an existing keyframe on the exact frame. */
 function upsertKeyframe<T>(keyframes: readonly Keyframe<T>[], next: Keyframe<T>): Keyframe<T>[] {

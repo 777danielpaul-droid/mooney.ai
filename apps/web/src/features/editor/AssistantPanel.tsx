@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, LogIn, Send, Settings2, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
-import { Button, IconButton } from "@cutaway/ui";
+import { Button, IconButton } from "@mooney/ui";
 import { isProviderReady, providerLabel } from "./assistantProviders";
 import { useAssistantStore, type ChatLine } from "./assistantStore";
 import { AssistantSettings } from "./AssistantSettings";
 
 const SUGGESTIONS = [
-  "What can HIT-Studios do?",
+  "What can Mooney AI Studios do?",
   "Summarize my project",
   "Which shortcuts should I know?",
   "Split the clip under the playhead",
@@ -86,9 +86,9 @@ function SignInCard({ onOpenSettings }: { onOpenSettings: () => void }) {
       <p className="text-text-tertiary max-w-[280px] text-xs leading-relaxed">
         {isPuter ? (
           <>
-            The assistant knows what HIT-Studios can do and can operate the timeline for you. It
-            runs on Puter: sign in with a free Puter account. AI usage is covered by your own Puter
-            account. Your footage never leaves this device.
+            The assistant knows what Mooney AI Studios can do and can operate the timeline for you.
+            It runs on Puter: sign in with a free Puter account. AI usage is covered by your own
+            Puter account. Your footage never leaves this device.
           </>
         ) : (
           <>

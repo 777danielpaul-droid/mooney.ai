@@ -82,7 +82,9 @@ export const PROVIDER_LABELS: Record<VideoProviderId, string> = {
   custom: "Custom endpoint",
 };
 
-const STORAGE_KEY = "cutaway:video-settings";
+const STORAGE_KEY = "mooney:video-settings";
+/** Settings saved before the rename are taken over automatically. */
+const LEGACY_STORAGE_KEY = "cutaway:video-settings";
 
 function isProviderId(value: unknown): value is VideoProviderId {
   return (
@@ -97,7 +99,8 @@ function readString(source: Record<string, unknown> | undefined, key: string, fa
 
 export function loadVideoSettings(): VideoSettings {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return DEFAULT_VIDEO_SETTINGS;
     const saved = JSON.parse(raw) as Partial<VideoSettings>;
     const agnes = saved.agnes as Record<string, unknown> | undefined;
@@ -160,6 +163,7 @@ export function loadVideoSettings(): VideoSettings {
 export function saveVideoSettings(settings: VideoSettings): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
     // Private mode or quota: generating still works for this session.
   }

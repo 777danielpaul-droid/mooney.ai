@@ -4,7 +4,7 @@
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@cutaway/web", "dev"],
+      "runtimeArgs": ["--filter", "@mooney/web", "dev"],
       "port": 3000,
       "autoPort": true
     }

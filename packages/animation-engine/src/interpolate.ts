@@ -7,7 +7,7 @@
  * including types plugins introduce that this package has never heard of.
  */
 
-import type { Vec2 } from "@cutaway/types";
+import type { Vec2 } from "@mooney/types";
 
 export function lerp(from: number, to: number, t: number): number {
   return from + (to - from) * t;

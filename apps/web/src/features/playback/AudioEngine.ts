@@ -1,8 +1,8 @@
 "use client";
 
-import type { Id, ProjectDocument } from "@cutaway/types";
-import type { MediaBlobStore } from "@cutaway/media-engine";
-import { resolveAudioTimeline, type ResolvedAudioClip } from "@cutaway/render-engine";
+import type { Id, ProjectDocument } from "@mooney/types";
+import type { MediaBlobStore } from "@mooney/media-engine";
+import { resolveAudioTimeline, type ResolvedAudioClip } from "@mooney/render-engine";
 import { attachAnalyser } from "./audioMeter";
 
 /**

@@ -1,7 +1,7 @@
 "use client";
 
-import type { Clip, TransitionKind } from "@cutaway/types";
-import { cn } from "@cutaway/ui";
+import type { Clip, TransitionKind } from "@mooney/types";
+import { cn } from "@mooney/ui";
 import { useEditorStore } from "@/state/editorStore";
 import { NumberField } from "./NumberField";
 

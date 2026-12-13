@@ -4,7 +4,7 @@
  * Thin, typed wrapper around Puter.js.
  *
  * Puter.js is loaded by a <script> tag in `app/layout.tsx` and exposes a global
- * `puter`. Only the handful of calls HIT-Studios uses are typed here, so the rest
+ * `puter`. Only the handful of calls Mooney AI Studios uses are typed here, so the rest
  * of the app never touches the global directly. Everything is optional: the
  * editor core stays local-first and works without an account — Puter is an
  * opt-in layer for the assistant.

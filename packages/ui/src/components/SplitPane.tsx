@@ -42,6 +42,7 @@ function normalize(sizes: number[]): number[] {
   return sizes.map((size) => size / total);
 }
 
+// Legacy key kept so existing panel layouts survive the rename.
 function readStoredSizes(storageKey: string | undefined, count: number): number[] | null {
   if (!storageKey || typeof window === "undefined") return null;
   try {

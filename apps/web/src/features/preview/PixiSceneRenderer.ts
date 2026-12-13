@@ -12,8 +12,8 @@ import {
   Text,
   TextStyle,
 } from "pixi.js";
-import type { Scene, SceneNode } from "@cutaway/render-engine";
-import type { ResolvedEffect } from "@cutaway/effects-engine";
+import type { Scene, SceneNode } from "@mooney/render-engine";
+import type { ResolvedEffect } from "@mooney/effects-engine";
 import {
   EFFECT_BLUR,
   EFFECT_CHROMA,
@@ -22,10 +22,10 @@ import {
   EFFECT_INVERT,
   EFFECT_NOISE,
   EFFECT_SEPIA,
-} from "@cutaway/effects-engine";
+} from "@mooney/effects-engine";
 import { ChromaKeyFilter } from "./ChromaKeyFilter";
-import type { ResolvedMask } from "@cutaway/mask-engine";
-import type { Id, MediaAsset } from "@cutaway/types";
+import type { ResolvedMask } from "@mooney/mask-engine";
+import type { Id, MediaAsset } from "@mooney/types";
 import { MediaTextureCache } from "./MediaTextureCache";
 
 /**

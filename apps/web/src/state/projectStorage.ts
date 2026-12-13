@@ -1,6 +1,6 @@
 "use client";
 
-import type { Id, ProjectDocument } from "@cutaway/types";
+import type { Id, ProjectDocument } from "@mooney/types";
 
 /**
  * Project persistence in IndexedDB.
@@ -11,10 +11,12 @@ import type { Id, ProjectDocument } from "@cutaway/types";
  *
  * Separate databases rather than a second object store in `cutaway`: two places
  * opening the same database at different versions throws `VersionError`, and
- * the media store (owned by `@cutaway/media-engine`) has no business knowing
+ * the media store (owned by `@mooney/media-engine`) has no business knowing
  * the project schema. Independent databases let each layer version itself.
  */
 
+// Legacy identifier kept deliberately: renaming it would orphan every saved
+// project in this browser. The visible product name is Mooney AI Studios.
 const DATABASE_NAME = "cutaway-projects";
 const DATABASE_VERSION = 1;
 const PROJECT_STORE = "projects";

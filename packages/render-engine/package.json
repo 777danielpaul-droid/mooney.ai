@@ -1,5 +1,5 @@
 {
-  "name": "@cutaway/render-engine",
+  "name": "@mooney/render-engine",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -14,19 +14,19 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@cutaway/types": "workspace:*",
-    "@cutaway/animation-engine": "workspace:*",
-    "@cutaway/mask-engine": "workspace:*",
-    "@cutaway/caption-engine": "workspace:*",
-    "@cutaway/color-engine": "workspace:*",
-    "@cutaway/effects-engine": "workspace:*"
+    "@mooney/types": "workspace:*",
+    "@mooney/animation-engine": "workspace:*",
+    "@mooney/mask-engine": "workspace:*",
+    "@mooney/caption-engine": "workspace:*",
+    "@mooney/color-engine": "workspace:*",
+    "@mooney/effects-engine": "workspace:*"
   },
   "devDependencies": {
     "vitest": "^2.1.8",
-    "@cutaway/utils": "workspace:*",
-    "@cutaway/mask-engine": "workspace:*",
-    "@cutaway/caption-engine": "workspace:*",
-    "@cutaway/color-engine": "workspace:*",
-    "@cutaway/effects-engine": "workspace:*"
+    "@mooney/utils": "workspace:*",
+    "@mooney/mask-engine": "workspace:*",
+    "@mooney/caption-engine": "workspace:*",
+    "@mooney/color-engine": "workspace:*",
+    "@mooney/effects-engine": "workspace:*"
   }
 }

@@ -113,6 +113,22 @@ export function useKeyboardShortcuts(onSave?: () => void): void {
           state.duplicateSelected();
           return;
 
+        case "m":
+        case "M":
+          if (event.metaKey || event.ctrlKey) return;
+          event.preventDefault();
+          // Mutes the selected clips' own sound, so one shot can be re-voiced.
+          state.toggleMuteClips(state.selectedClipIds);
+          break;
+
+        case "e":
+        case "E":
+          if (event.metaKey || event.ctrlKey) return;
+          event.preventDefault();
+          // Extract: move the selected video clips' sound onto an audio track.
+          state.detachAudioFromSelected();
+          break;
+
         case "Delete":
         case "Backspace":
           event.preventDefault();

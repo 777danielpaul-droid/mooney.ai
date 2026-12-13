@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Check, Eye, EyeOff } from "lucide-react";
-import { Button } from "@cutaway/ui";
+import { Button } from "@mooney/ui";
 import {
   PROVIDER_OPTIONS,
   isProviderReady,
@@ -27,7 +27,7 @@ const DESCRIPTIONS: Record<ProviderId, string> = {
 
 /**
  * Inline provider settings for the assistant drawer. Keys are kept in this
- * browser only; there is no Cutaway server in the middle.
+ * browser only; there is no Mooney AI Studios server in the middle.
  */
 export function AssistantSettings({ onDone }: { onDone: () => void }) {
   const settings = useAssistantStore((state) => state.settings);

@@ -2,12 +2,12 @@
 
 import { Palette } from "lucide-react";
 
-import type { Clip, ColorGrade } from "@cutaway/types";
-import { staticValue } from "@cutaway/types";
-import { evaluate } from "@cutaway/animation-engine";
-import { COLOR_GRADE_PRESETS, type ColorGradePreset } from "@cutaway/color-engine";
-import { createColorGrade } from "@cutaway/utils";
-import { EmptyState, cn } from "@cutaway/ui";
+import type { Clip, ColorGrade } from "@mooney/types";
+import { staticValue } from "@mooney/types";
+import { evaluate } from "@mooney/animation-engine";
+import { COLOR_GRADE_PRESETS, type ColorGradePreset } from "@mooney/color-engine";
+import { createColorGrade } from "@mooney/utils";
+import { EmptyState, cn } from "@mooney/ui";
 import { useEditorStore } from "@/state/editorStore";
 import { NumberField } from "@/features/properties/NumberField";
 

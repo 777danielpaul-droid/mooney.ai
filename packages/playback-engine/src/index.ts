@@ -1,5 +1,5 @@
 /**
- * `@cutaway/playback-engine` — transport math.
+ * `@mooney/playback-engine` — transport math.
  *
  * Pure and clock-agnostic. The caller supplies "now", which in the app comes
  * from `AudioContext.currentTime` (see the architecture note on the audio clock

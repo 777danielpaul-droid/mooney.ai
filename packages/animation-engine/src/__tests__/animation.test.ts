@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AnimatedValue, Keyframe } from "@cutaway/types";
-import { staticValue } from "@cutaway/types";
+import type { AnimatedValue, Keyframe } from "@mooney/types";
+import { staticValue } from "@mooney/types";
 import { applyEasing, cubicBezier, easeIn, easeInOut, easeOut, spring } from "../easing";
 import { formatHexColor, interpolate, lerp, lerpColor, parseHexColor } from "../interpolate";
 import { evaluate, findKeyframeIndex } from "../evaluate";

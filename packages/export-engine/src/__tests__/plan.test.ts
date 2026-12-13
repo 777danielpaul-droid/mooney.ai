@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ExportSettings, ProjectDocument, ProjectEntities } from "@cutaway/types";
+import type { ExportSettings, ProjectDocument, ProjectEntities } from "@mooney/types";
 import {
   ExportPlanError,
   describeExport,

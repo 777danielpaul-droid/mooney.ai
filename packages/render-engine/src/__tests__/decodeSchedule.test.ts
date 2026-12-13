@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Clip, ProjectDocument, Track } from "@cutaway/types";
-import { staticValue } from "@cutaway/types";
-import { createClip, createProject, createTrack } from "@cutaway/utils";
+import type { Clip, ProjectDocument, Track } from "@mooney/types";
+import { staticValue } from "@mooney/types";
+import { createClip, createProject, createTrack } from "@mooney/utils";
 import { planVideoDecodeSchedule } from "../decodeSchedule";
 import { resolveScene } from "../scene";
 

@@ -1,4 +1,4 @@
-import type { Easing } from "@cutaway/types";
+import type { Easing } from "@mooney/types";
 
 /**
  * Animation presets — authored as data.

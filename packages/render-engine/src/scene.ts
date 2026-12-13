@@ -23,13 +23,13 @@ import type {
   ProjectDocument,
   Size,
   Vec2,
-} from "@cutaway/types";
-import type { CaptionPreset } from "@cutaway/types";
-import { evaluate } from "@cutaway/animation-engine";
-import { resolveMasks, type ResolvedMask } from "@cutaway/mask-engine";
-import { activeWordIndex, blockAtFrame, getCaptionPreset } from "@cutaway/caption-engine";
-import { isNeutralGrade, resolveGrade, type ResolvedGrade } from "@cutaway/color-engine";
-import { resolveEffects, type ResolvedEffect } from "@cutaway/effects-engine";
+} from "@mooney/types";
+import type { CaptionPreset } from "@mooney/types";
+import { evaluate } from "@mooney/animation-engine";
+import { resolveMasks, type ResolvedMask } from "@mooney/mask-engine";
+import { activeWordIndex, blockAtFrame, getCaptionPreset } from "@mooney/caption-engine";
+import { isNeutralGrade, resolveGrade, type ResolvedGrade } from "@mooney/color-engine";
+import { resolveEffects, type ResolvedEffect } from "@mooney/effects-engine";
 
 /** A transform with every animated property resolved to a concrete value. */
 export interface ResolvedTransform {

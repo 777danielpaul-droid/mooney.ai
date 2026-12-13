@@ -14,8 +14,8 @@ import type {
   EffectInstance,
   EffectParamValue,
   Frame,
-} from "@cutaway/types";
-import { evaluate } from "@cutaway/animation-engine";
+} from "@mooney/types";
+import { evaluate } from "@mooney/animation-engine";
 
 /** An effect flattened for one frame: an id plus concrete parameter values. */
 export interface ResolvedEffect {

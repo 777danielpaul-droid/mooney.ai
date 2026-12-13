@@ -1,6 +1,6 @@
 "use client";
 
-import { importFiles, type MediaBlobStore } from "@cutaway/media-engine";
+import { importFiles, type MediaBlobStore } from "@mooney/media-engine";
 import { capturePreviewFrame } from "@/features/preview/previewCapture";
 import { useEditorStore } from "@/state/editorStore";
 

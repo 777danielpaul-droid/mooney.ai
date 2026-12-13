@@ -7,8 +7,8 @@
  * one.
  */
 
-import type { Mask, MaskShape, Vec2 } from "@cutaway/types";
-import { staticValue } from "@cutaway/types";
+import type { Mask, MaskShape, Vec2 } from "@mooney/types";
+import { staticValue } from "@mooney/types";
 
 let counter = 0;
 function maskId(): string {

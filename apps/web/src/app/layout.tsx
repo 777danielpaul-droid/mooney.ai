@@ -20,7 +20,7 @@ const orbitron = Orbitron({
 });
 
 export const metadata: Metadata = {
-  title: "HIT-Studios",
+  title: "Mooney AI Studios",
   description: "Open-source, local-first video editor for creators.",
 };
 

@@ -7,7 +7,7 @@
  * definitions. Closed ranges make every one of those a special case.
  */
 
-import type { Clip, Frame, FrameRange } from "@cutaway/types";
+import type { Clip, Frame, FrameRange } from "@mooney/types";
 
 export function rangeOf(clip: Clip): FrameRange {
   return { start: clip.startFrame, end: clip.startFrame + clip.durationFrames };

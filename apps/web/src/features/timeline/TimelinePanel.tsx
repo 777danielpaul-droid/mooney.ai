@@ -11,8 +11,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { IconButton, Panel } from "@cutaway/ui";
-import { formatTimecode } from "@cutaway/timeline-engine";
+import { IconButton, Panel } from "@mooney/ui";
+import { formatTimecode } from "@mooney/timeline-engine";
 import { TimelineCanvas } from "./TimelineCanvas";
 import { TrackHeaders } from "./TrackHeaders";
 import { useEditorStore } from "@/state/editorStore";

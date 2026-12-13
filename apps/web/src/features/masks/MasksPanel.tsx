@@ -1,10 +1,10 @@
 "use client";
 
 import { Circle, Eye, EyeOff, RectangleHorizontal, Trash2 } from "lucide-react";
-import type { Mask, Vec2 } from "@cutaway/types";
-import { evaluate } from "@cutaway/animation-engine";
-import { createEllipseMask, createRectangleMask } from "@cutaway/mask-engine";
-import { EmptyState, IconButton, cn } from "@cutaway/ui";
+import type { Mask, Vec2 } from "@mooney/types";
+import { evaluate } from "@mooney/animation-engine";
+import { createEllipseMask, createRectangleMask } from "@mooney/mask-engine";
+import { EmptyState, IconButton, cn } from "@mooney/ui";
 import { useShallow } from "zustand/react/shallow";
 import { useEditorStore } from "@/state/editorStore";
 

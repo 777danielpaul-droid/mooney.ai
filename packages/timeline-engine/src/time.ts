@@ -6,7 +6,7 @@
  * is how one-frame drift creeps in.
  */
 
-import type { Frame } from "@cutaway/types";
+import type { Frame } from "@mooney/types";
 
 export function framesToSeconds(frames: Frame, fps: number): number {
   return frames / fps;

@@ -6,9 +6,9 @@ import type {
   ProjectDocument,
   Track,
   VideoContent,
-} from "@cutaway/types";
-import { staticValue } from "@cutaway/types";
-import { createClip, createProject, createTrack } from "@cutaway/utils";
+} from "@mooney/types";
+import { staticValue } from "@mooney/types";
+import { createClip, createProject, createTrack } from "@mooney/utils";
 import { resolveAudioTimeline } from "../audio";
 
 function audioContent(over: Partial<AudioContent> = {}): AudioContent {

@@ -10,9 +10,9 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import type { MediaAsset } from "@cutaway/types";
-import { formatByteSize, type MediaBlobStore } from "@cutaway/media-engine";
-import { Button, IconButton, cn } from "@cutaway/ui";
+import type { MediaAsset } from "@mooney/types";
+import { formatByteSize, type MediaBlobStore } from "@mooney/media-engine";
+import { Button, IconButton, cn } from "@mooney/ui";
 import { useShallow } from "zustand/react/shallow";
 import { useMediaImportContext } from "./MediaImportProvider";
 import { useBlobUrl } from "./useBlobUrl";

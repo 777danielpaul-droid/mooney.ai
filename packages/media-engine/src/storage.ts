@@ -16,6 +16,7 @@ export interface MediaBlobStore {
   clear(): Promise<void>;
 }
 
+// Legacy IndexedDB name: changing it would make existing footage disappear.
 const DATABASE_NAME = "cutaway";
 const DATABASE_VERSION = 1;
 const BLOB_STORE = "media-blobs";

@@ -1,6 +1,6 @@
 "use client";
 
-import { ASPECT_RATIOS, resolutionForAspect } from "@cutaway/utils";
+import { ASPECT_RATIOS, resolutionForAspect } from "@mooney/utils";
 import { useEditorStore } from "@/state/editorStore";
 import type { PuterToolSpec } from "./assistantPuter";
 
@@ -47,6 +47,10 @@ export function describeProject() {
           start_seconds: round2(clip.startFrame / fps),
           duration_seconds: round2(clip.durationFrames / fps),
           locked: clip.locked,
+          muted:
+            clip.content.kind === "video" || clip.content.kind === "audio"
+              ? clip.content.muted
+              : null,
         })),
     }));
 
@@ -198,6 +202,44 @@ function execute(name: string, args: Args): Record<string, unknown> {
       store.deleteSelected();
       const after = Object.keys(useEditorStore.getState().project.entities.clips).length;
       return { ok: after < before, deleted: before - after, note: "Undo restores them." };
+    }
+
+    case "mute_clips": {
+      const ids = Array.isArray(args.clip_ids)
+        ? args.clip_ids.filter((id) => typeof id === "string")
+        : [];
+      const muted = asBool(args.muted);
+      const valid = ids.filter((id) => Boolean(project.entities.clips[id]));
+      if (valid.length === 0) return fail("No matching clips.");
+      if (muted === null) return fail('"muted" must be true or false.');
+
+      // The store action toggles; it converges a selection on one state, so call it
+      // only for clips that are not already in the wanted state.
+      const needsChange = valid.filter((id) => {
+        const content = project.entities.clips[id]?.content;
+        return (content?.kind === "video" || content?.kind === "audio") && content.muted !== muted;
+      });
+      if (needsChange.length === 0) return { ok: true, changed: 0, note: "Already in that state." };
+      store.toggleMuteClips(needsChange);
+      return { ok: true, changed: needsChange.length };
+    }
+
+    case "detach_audio": {
+      const ids = Array.isArray(args.clip_ids)
+        ? args.clip_ids.filter((id) => typeof id === "string")
+        : [];
+      const valid = ids.filter((id) => Boolean(project.entities.clips[id]));
+      if (valid.length === 0) return fail("No matching clips.");
+      const before = Object.keys(project.entities.clips).length;
+      store.selectClips(valid);
+      store.detachAudioFromSelected();
+      const created = Object.keys(useEditorStore.getState().project.entities.clips).length - before;
+      if (created === 0) {
+        return fail(
+          "Nothing was detached: the clips must be unlocked, unmuted video clips whose footage has sound.",
+        );
+      }
+      return { ok: true, audio_clips_created: created, note: "The video clips are now muted." };
     }
 
     case "set_export_range": {
@@ -355,6 +397,21 @@ export const TOOL_SPECS: PuterToolSpec[] = [
   tool(
     "delete_clips",
     "Delete clips by id. The gap is closed (ripple delete). The user can undo this.",
+    { clip_ids: { type: "array", items: { type: "string" } } },
+    ["clip_ids"],
+  ),
+  tool(
+    "mute_clips",
+    "Mute or unmute the own sound of video/audio clips, so a shot can be given new sound. Only that clip is silenced, its track stays untouched.",
+    {
+      clip_ids: { type: "array", items: { type: "string" } },
+      muted: { type: "boolean", description: "true = mute, false = unmute." },
+    },
+    ["clip_ids", "muted"],
+  ),
+  tool(
+    "detach_audio",
+    "Split the sound of video clips onto their own audio track. The video clip is muted and an independent audio clip takes its place in time, so picture and sound can be edited separately.",
     { clip_ids: { type: "array", items: { type: "string" } } },
     ["clip_ids"],
   ),

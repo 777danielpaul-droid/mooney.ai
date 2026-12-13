@@ -1,8 +1,8 @@
 "use client";
 
-import type { ExportPlan } from "@cutaway/export-engine";
-import { audioCodecString, videoCodecString } from "@cutaway/export-engine";
-import type { ExportSettings } from "@cutaway/types";
+import type { ExportPlan } from "@mooney/export-engine";
+import { audioCodecString, videoCodecString } from "@mooney/export-engine";
+import type { ExportSettings } from "@mooney/types";
 
 /**
  * Browser support probing and container/codec reconciliation for export.

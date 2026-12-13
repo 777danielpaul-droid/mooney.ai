@@ -1,4 +1,4 @@
-import type { CaptionBlock, CaptionTrackData, Clip, Frame, Id, Track } from "@cutaway/types";
+import type { CaptionBlock, CaptionTrackData, Clip, Frame, Id, Track } from "@mooney/types";
 
 /**
  * Timeline coordinate math.
@@ -240,4 +240,99 @@ export function chooseTickInterval(pixelsPerFrame: number, fps: number): number 
   }
 
   return Math.round(600 * fps);
+}
+
+// ---------------------------------------------------------------------------
+// In-clip buttons (mute, detach audio)
+// ---------------------------------------------------------------------------
+
+/** Side length of a button drawn on a clip, in pixels. */
+export const CLIP_BUTTON_SIZE = 16;
+const CLIP_BUTTON_GAP = 3;
+
+export type ClipButtonKind = "export" | "detach" | "mute";
+
+/** What a clip's buttons need to know; computed by the canvas, drawn by the renderer. */
+export interface ClipControls {
+  /** Every clip can be rendered and downloaded on its own. */
+  canExport: boolean;
+  /** The clip carries sound that can be muted. */
+  canMute: boolean;
+  muted: boolean;
+  /** A video clip with its own, still-audible sound that can move to an audio track. */
+  canDetach: boolean;
+}
+
+export interface ClipButtonRect {
+  kind: ClipButtonKind;
+  x: number;
+  y: number;
+  size: number;
+}
+
+/**
+ * Where a clip's buttons sit: right-aligned, vertically centred, just inside the
+ * trim handle. Shared by drawing and hit-testing so the two can never disagree.
+ * Returns none when the clip is locked or too small to hold them without
+ * crowding out its label and trim handles.
+ */
+export function clipButtonRects(
+  rect: ClipRect,
+  controls: ClipControls | undefined,
+): ClipButtonRect[] {
+  if (!controls) return [];
+
+  const kinds: ClipButtonKind[] = [];
+  // Exporting is read-only, so a locked clip keeps its download button.
+  if (controls.canExport) kinds.push("export");
+  if (!rect.clip.locked) {
+    if (controls.canDetach) kinds.push("detach");
+    if (controls.canMute) kinds.push("mute");
+  }
+  if (kinds.length === 0) return [];
+
+  const size = CLIP_BUTTON_SIZE;
+  const needed =
+    kinds.length * size + (kinds.length - 1) * CLIP_BUTTON_GAP + TRIM_HANDLE_WIDTH * 2 + 6;
+  if (rect.width < needed || rect.height < size + 2) return [];
+
+  const y = Math.round(rect.y + rect.height / 2 - size / 2);
+  let right = rect.x + rect.width - TRIM_HANDLE_WIDTH - 3;
+
+  const buttons: ClipButtonRect[] = [];
+  for (let index = kinds.length - 1; index >= 0; index -= 1) {
+    const x = Math.round(right - size);
+    buttons.unshift({ kind: kinds[index]!, x, y, size });
+    right = x - CLIP_BUTTON_GAP;
+  }
+  return buttons;
+}
+
+export interface ClipButtonHit {
+  clipId: Id;
+  kind: ClipButtonKind;
+}
+
+/** The in-clip button under a point, topmost clip first. */
+export function hitTestClipButton(
+  x: number,
+  y: number,
+  rects: readonly ClipRect[],
+  controls: ReadonlyMap<Id, ClipControls>,
+): ClipButtonHit | null {
+  for (let index = rects.length - 1; index >= 0; index -= 1) {
+    const rect = rects[index];
+    if (!rect) continue;
+    for (const button of clipButtonRects(rect, controls.get(rect.clip.id))) {
+      if (
+        x >= button.x &&
+        x <= button.x + button.size &&
+        y >= button.y &&
+        y <= button.y + button.size
+      ) {
+        return { clipId: rect.clip.id, kind: button.kind };
+      }
+    }
+  }
+  return null;
 }

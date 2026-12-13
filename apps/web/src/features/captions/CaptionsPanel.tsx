@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Captions as CaptionsIcon, Loader2, Plus, Trash2 } from "lucide-react";
-import type { CaptionTrackData, CaptionWord, Frame } from "@cutaway/types";
+import type { CaptionTrackData, CaptionWord, Frame } from "@mooney/types";
 import {
   buildBlocks,
   CAPTION_PRESETS,
   DEFAULT_CAPTION_PRESET_ID,
   getCaptionPreset,
-} from "@cutaway/caption-engine";
-import { createId } from "@cutaway/utils";
-import { Button, cn } from "@cutaway/ui";
+} from "@mooney/caption-engine";
+import { createId } from "@mooney/utils";
+import { Button, cn } from "@mooney/ui";
 import { useShallow } from "zustand/react/shallow";
 import { useEditorStore } from "@/state/editorStore";
 import { useMediaImportContext } from "@/features/media/MediaImportProvider";

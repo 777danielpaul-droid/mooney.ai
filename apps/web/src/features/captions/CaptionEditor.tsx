@@ -1,11 +1,11 @@
 "use client";
 
 import { Scissors, Trash2 } from "lucide-react";
-import type { CaptionBlock, CaptionTrackData } from "@cutaway/types";
-import { editWord, mergeBlocks, splitBlock } from "@cutaway/caption-engine";
-import { formatTimecode } from "@cutaway/timeline-engine";
-import { createId } from "@cutaway/utils";
-import { cn } from "@cutaway/ui";
+import type { CaptionBlock, CaptionTrackData } from "@mooney/types";
+import { editWord, mergeBlocks, splitBlock } from "@mooney/caption-engine";
+import { formatTimecode } from "@mooney/timeline-engine";
+import { createId } from "@mooney/utils";
+import { cn } from "@mooney/ui";
 import { useEditorStore } from "@/state/editorStore";
 import type { EditorUpdateCaptionTrack } from "./types";
 

@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Cutaway follows the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+Mooney AI Studios follows the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 
 In short: be welcoming, be kind, assume good faith, and focus on the work. Harassment,
 personal attacks, and discriminatory language are not tolerated in issues, pull

@@ -10,18 +10,21 @@ import type {
   MediaAsset,
   ProjectDocument,
   Track,
-} from "@cutaway/types";
+} from "@mooney/types";
 import {
+  clipCarriesAudio,
   computeDuration,
+  detachAudio,
   duplicateClip,
   moveClip,
   rippleDelete,
   rippleInsert,
+  setClipMuted,
   splitClip,
-} from "@cutaway/timeline-engine";
-import { retimeBlock, shiftBlock } from "@cutaway/caption-engine";
-import { createClipForAsset, trackKindForAsset } from "@cutaway/media-engine";
-import { createId, createProject, createTrack } from "@cutaway/utils";
+} from "@mooney/timeline-engine";
+import { retimeBlock, shiftBlock } from "@mooney/caption-engine";
+import { createClipForAsset, trackKindForAsset } from "@mooney/media-engine";
+import { createId, createProject, createTrack } from "@mooney/utils";
 import {
   canRedo as historyCanRedo,
   canUndo as historyCanUndo,
@@ -34,7 +37,7 @@ import {
   undo as historyUndo,
   undoLabel as historyUndoLabel,
   type History,
-} from "@cutaway/history-engine";
+} from "@mooney/history-engine";
 
 /**
  * Editor state.
@@ -106,6 +109,17 @@ export interface EditorState {
   setTrackFlag: (trackId: Id, flag: "locked" | "hidden" | "muted", value: boolean) => void;
   /** Adds an empty track. Video tracks go on top (front); audio tracks at the bottom. */
   addTrack: (kind: "video" | "audio") => void;
+
+  /**
+   * Mutes the given clips' own audio, or unmutes them if every one is already
+   * muted. One undo step, however many clips. Clips without audio are ignored.
+   */
+  toggleMuteClips: (clipIds: Id[]) => void;
+  /**
+   * Splits the embedded sound of each selected video clip onto an audio track:
+   * the video is muted and an independent audio clip takes its place in time.
+   */
+  detachAudioFromSelected: () => void;
 
   addMediaAssets: (assets: MediaAsset[]) => void;
   /** Replaces an asset in place, for late-arriving thumbnails and waveforms. */
@@ -435,6 +449,100 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
         },
         `Add ${kind} track`,
       );
+    }),
+
+  toggleMuteClips: (clipIds) =>
+    set((state) => {
+      const targets = clipIds
+        .map((id) => state.project.entities.clips[id])
+        .filter((clip): clip is Clip => Boolean(clip) && !clip.locked && clipCarriesAudio(clip));
+      if (targets.length === 0) return state;
+
+      // Mixed selections mute first; only a fully muted selection unmutes. That
+      // way one press always converges on a single state instead of flipping each
+      // clip individually and leaving the selection inconsistent.
+      const allMuted = targets.every(
+        (clip) =>
+          (clip.content.kind === "video" || clip.content.kind === "audio") && clip.content.muted,
+      );
+
+      const clips = { ...state.project.entities.clips };
+      let changed = false;
+      for (const clip of targets) {
+        const next = setClipMuted(clip, !allMuted);
+        if (!next) continue;
+        clips[clip.id] = next;
+        changed = true;
+      }
+      if (!changed) return state;
+
+      return commit(
+        state,
+        withDerived({ ...state.project, entities: { ...state.project.entities, clips } }),
+        allMuted ? "Unmute clip" : "Mute clip",
+      );
+    }),
+
+  detachAudioFromSelected: () =>
+    set((state) => {
+      const { media } = state.project.entities;
+      const clips = { ...state.project.entities.clips };
+      const tracks = { ...state.project.entities.tracks };
+      let trackOrder = [...state.project.trackOrder];
+      const detachedAudioIds: Id[] = [];
+
+      for (const id of state.selectedClipIds) {
+        const clip = clips[id];
+        if (!clip || clip.locked || clip.content.kind !== "video") continue;
+        // Nothing to detach from footage recorded without sound.
+        if (!media[clip.content.mediaId]?.metadata.hasAudio) continue;
+
+        const start = clip.startFrame;
+        const end = start + clip.durationFrames;
+        const isFree = (trackId: Id) =>
+          !Object.values(clips).some(
+            (other) =>
+              other.trackId === trackId &&
+              other.startFrame < end &&
+              other.startFrame + other.durationFrames > start,
+          );
+
+        // Reuse an audio track with room for this span; otherwise open a new one,
+        // so detaching never lands a clip on top of existing audio.
+        let target = trackOrder
+          .map((trackId) => tracks[trackId])
+          .find(
+            (track): track is Track =>
+              Boolean(track) && track.kind === "audio" && !track.locked && isFree(track.id),
+          );
+        if (!target) {
+          const audioCount = Object.values(tracks).filter((t) => t.kind === "audio").length;
+          target = createTrack({ kind: "audio", index: audioCount });
+          tracks[target.id] = target;
+          trackOrder = [...trackOrder, target.id];
+        }
+
+        const result = detachAudio(clip, createId("clip"), target.id);
+        if (!result) continue;
+        clips[id] = result.video;
+        clips[result.audio.id] = result.audio;
+        detachedAudioIds.push(result.audio.id);
+      }
+
+      if (detachedAudioIds.length === 0) return state;
+
+      return {
+        selectedClipIds: detachedAudioIds,
+        ...commit(
+          state,
+          withDerived({
+            ...state.project,
+            entities: { ...state.project.entities, tracks, clips },
+            trackOrder,
+          }),
+          "Detach audio",
+        ),
+      };
     }),
 
   setTrackFlag: (trackId, flag, value) =>

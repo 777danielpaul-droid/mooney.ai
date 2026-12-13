@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Camera, LoaderCircle, Upload, WandSparkles, X } from "lucide-react";
-import type { MediaAsset } from "@cutaway/types";
-import { Button, IconButton } from "@cutaway/ui";
+import type { MediaAsset } from "@mooney/types";
+import { Button, IconButton } from "@mooney/ui";
 import { useShallow } from "zustand/react/shallow";
 import { useMediaImportContext } from "@/features/media/MediaImportProvider";
 import { useEditorStore } from "@/state/editorStore";
@@ -66,10 +66,9 @@ export function VideoGeneratePanel() {
         : settings.provider === "agnes"
           ? settings.agnes
           : settings.pollinations;
-  // Video editing needs a reference video; only Pollinations supports it.
+  // Video editing with a reference video is only offered by Pollinations/custom.
   const activeMode: VideoMode =
-    (settings.provider === "custom" && mode !== "text") ||
-    ((settings.provider === "opencode" || settings.provider === "agnes") && mode === "video")
+    (settings.provider === "opencode" || settings.provider === "agnes") && mode === "video"
       ? "text"
       : mode;
   const busy = jobs.some((job) => job.status === "running");
@@ -254,9 +253,8 @@ export function VideoGeneratePanel() {
               variant={activeMode === option.id ? "secondary" : "ghost"}
               className="flex-1 px-1"
               disabled={
-                (settings.provider === "custom" && option.id !== "text") ||
-                ((settings.provider === "opencode" || settings.provider === "agnes") &&
-                  option.id === "video")
+                (settings.provider === "opencode" || settings.provider === "agnes") &&
+                option.id === "video"
               }
               onClick={() => setMode(option.id)}
             >
@@ -272,7 +270,7 @@ export function VideoGeneratePanel() {
           variant="secondary"
           className="flex-1 px-1"
           icon={<Camera size={12} />}
-          disabled={captureBusy || clipCount === 0 || settings.provider === "custom"}
+          disabled={captureBusy || clipCount === 0}
           onClick={() => void captureFrame("start")}
         >
           {captureBusy ? "Capturing…" : "Use preview frame"}
@@ -281,7 +279,7 @@ export function VideoGeneratePanel() {
           size="sm"
           variant="secondary"
           className="px-1"
-          disabled={captureBusy || clipCount === 0 || settings.provider === "custom"}
+          disabled={captureBusy || clipCount === 0}
           onClick={() => void captureFrame("end")}
         >
           As end
@@ -292,9 +290,10 @@ export function VideoGeneratePanel() {
           Put a clip on the timeline first — the preview is empty.
         </p>
       )}
-      {settings.provider === "custom" && (
+      {(settings.provider === "custom" || settings.provider === "agnes") && (
         <p className="text-text-tertiary text-2xs">
-          Custom endpoints do not accept reference frames.
+          Bilder werden über deinen kostenlosen Pollinations-Key als öffentliche URL hochgeladen
+          (Uploads sind gratis).
         </p>
       )}
       {captureError && <p className="text-2xs text-[hsl(0_80%_72%)]">{captureError}</p>}
@@ -323,7 +322,7 @@ export function VideoGeneratePanel() {
             variant="ghost"
             className="px-1"
             icon={<Upload size={12} />}
-            disabled={uploadBusy || settings.provider === "custom"}
+            disabled={uploadBusy}
             onClick={() => startFileRef.current?.click()}
           >
             {uploadBusy ? "Importing…" : "Upload start frame"}
@@ -350,7 +349,7 @@ export function VideoGeneratePanel() {
             variant="ghost"
             className="px-1"
             icon={<Upload size={12} />}
-            disabled={uploadBusy || settings.provider === "custom"}
+            disabled={uploadBusy}
             onClick={() => endFileRef.current?.click()}
           >
             Upload end frame

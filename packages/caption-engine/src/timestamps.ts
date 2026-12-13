@@ -12,7 +12,7 @@
  * a dropped word does not — so every input word becomes exactly one output word.
  */
 
-import type { CaptionWord, Frame } from "@cutaway/types";
+import type { CaptionWord, Frame } from "@mooney/types";
 
 /** One transcribed word with a `[start, end]` span in seconds (either may be null). */
 export interface TimestampedWord {

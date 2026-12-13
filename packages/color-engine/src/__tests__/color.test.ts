@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { staticValue } from "@cutaway/types";
-import type { ColorGrade } from "@cutaway/types";
+import { staticValue } from "@mooney/types";
+import type { ColorGrade } from "@mooney/types";
 import { isNeutralGrade, resolveGrade } from "../evaluate";
 import { COLOR_GRADE_PRESETS, getColorGradePreset } from "../presets";
 

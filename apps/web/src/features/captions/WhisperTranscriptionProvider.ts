@@ -1,7 +1,7 @@
 "use client";
 
-import type { CaptionWord } from "@cutaway/types";
-import { wordsFromTimestamps, type TimestampedWord } from "@cutaway/caption-engine";
+import type { CaptionWord } from "@mooney/types";
+import { wordsFromTimestamps, type TimestampedWord } from "@mooney/caption-engine";
 import type {
   TranscriptionProvider,
   TranscriptionRequest,

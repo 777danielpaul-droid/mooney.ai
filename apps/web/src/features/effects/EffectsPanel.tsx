@@ -1,12 +1,12 @@
 "use client";
 
 import { ChevronDown, ChevronUp, Eye, EyeOff, Sparkles, Trash2 } from "lucide-react";
-import type { Clip, EffectDefinition, EffectInstance, EffectParamValue } from "@cutaway/types";
-import { staticValue } from "@cutaway/types";
-import { evaluate } from "@cutaway/animation-engine";
-import { defaultEffectParams, effectRegistry } from "@cutaway/effects-engine";
-import { createId } from "@cutaway/utils";
-import { EmptyState, IconButton, cn } from "@cutaway/ui";
+import type { Clip, EffectDefinition, EffectInstance, EffectParamValue } from "@mooney/types";
+import { staticValue } from "@mooney/types";
+import { evaluate } from "@mooney/animation-engine";
+import { defaultEffectParams, effectRegistry } from "@mooney/effects-engine";
+import { createId } from "@mooney/utils";
+import { EmptyState, IconButton, cn } from "@mooney/ui";
 import { useEditorStore } from "@/state/editorStore";
 import { NumberField } from "@/features/properties/NumberField";
 

@@ -41,7 +41,7 @@ jobs:
       # that prefix. github.event.repository.name keeps this correct if the
       # repository is ever renamed.
       - name: Build
-        run: pnpm turbo run build --filter=@cutaway/web
+        run: pnpm turbo run build --filter=@mooney/web
         env:
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
 

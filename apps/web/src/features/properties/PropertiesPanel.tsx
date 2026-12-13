@@ -2,8 +2,8 @@
 
 import { SlidersHorizontal } from "lucide-react";
 
-import type { Clip } from "@cutaway/types";
-import { EmptyState } from "@cutaway/ui";
+import type { Clip } from "@mooney/types";
+import { EmptyState } from "@mooney/ui";
 import { useShallow } from "zustand/react/shallow";
 import { useEditorStore } from "@/state/editorStore";
 import { groupedProperties } from "./propertySchema";

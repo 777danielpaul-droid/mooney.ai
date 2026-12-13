@@ -14,7 +14,7 @@ import {
  * Puter returns). Each provider here converts that to its wire format and back,
  * so the tool-calling loop in `assistantStore.ts` never knows who it is talking
  * to. Keys live in this browser's localStorage and are only ever sent to the
- * provider they belong to — HIT-Studios has no server that sees them.
+ * provider they belong to — Mooney AI Studios has no server that sees them.
  */
 
 export type ProviderId = "puter" | "anthropic" | "openai" | "opencode" | "opencodeLocal" | "ollama";
@@ -56,7 +56,9 @@ export function providerLabel(id: ProviderId): string {
   return PROVIDER_OPTIONS.find((option) => option.id === id)?.label ?? id;
 }
 
-const STORAGE_KEY = "hit-studios:assistant-settings";
+const STORAGE_KEY = "mooney:assistant-settings";
+/** Keys entered before the rename are taken over automatically. */
+const LEGACY_STORAGE_KEY = "hit-studios:assistant-settings";
 
 function isProviderId(value: unknown): value is ProviderId {
   return typeof value === "string" && PROVIDER_OPTIONS.some((option) => option.id === value);
@@ -73,7 +75,8 @@ function readString(
 
 export function loadSettings(): ProviderSettings {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const saved = JSON.parse(raw) as Partial<ProviderSettings>;
     const anthropic = saved.anthropic as Record<string, unknown> | undefined;
@@ -116,6 +119,7 @@ export function loadSettings(): ProviderSettings {
 export function saveSettings(settings: ProviderSettings): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
     // Storage can be unavailable (private mode, quota); the session still works.
   }

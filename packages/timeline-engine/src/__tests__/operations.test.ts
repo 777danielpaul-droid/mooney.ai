@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { staticValue, type VideoContent } from "@cutaway/types";
+import { staticValue, type VideoContent } from "@mooney/types";
 import {
   computeDuration,
   duplicateClip,

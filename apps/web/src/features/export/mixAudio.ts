@@ -1,9 +1,9 @@
 "use client";
 
-import type { ExportPlan } from "@cutaway/export-engine";
-import { resolveAudioTimeline, type ResolvedAudioClip } from "@cutaway/render-engine";
-import type { MediaBlobStore } from "@cutaway/media-engine";
-import type { ProjectDocument } from "@cutaway/types";
+import type { ExportPlan } from "@mooney/export-engine";
+import { resolveAudioTimeline, type ResolvedAudioClip } from "@mooney/render-engine";
+import type { MediaBlobStore } from "@mooney/media-engine";
+import type { ProjectDocument } from "@mooney/types";
 
 /**
  * Mixes the project's audio clips into a single buffer for the export range.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Animatable } from "@cutaway/types";
-import { staticValue } from "@cutaway/types";
+import type { Animatable } from "@mooney/types";
+import { staticValue } from "@mooney/types";
 import {
   hasKeyframeAt,
   isAnimatedTrack,

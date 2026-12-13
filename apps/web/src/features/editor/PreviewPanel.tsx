@@ -10,8 +10,8 @@ import {
   SkipBack,
   SkipForward,
 } from "lucide-react";
-import { IconButton } from "@cutaway/ui";
-import { formatTimecode } from "@cutaway/timeline-engine";
+import { IconButton } from "@mooney/ui";
+import { formatTimecode } from "@mooney/timeline-engine";
 import { useEditorStore } from "@/state/editorStore";
 import { PreviewStage } from "@/features/preview/PreviewStage";
 import { MaskOverlay } from "@/features/masks/MaskOverlay";

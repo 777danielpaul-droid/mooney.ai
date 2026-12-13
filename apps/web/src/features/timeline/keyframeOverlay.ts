@@ -1,10 +1,10 @@
-import type { Clip, Frame } from "@cutaway/types";
+import type { Clip, Frame } from "@mooney/types";
 import {
   hasKeyframeAt,
   keyframeFrames,
   moveKeyframe,
   removeKeyframe,
-} from "@cutaway/animation-engine";
+} from "@mooney/animation-engine";
 import { propertiesForClip } from "@/features/properties/propertySchema";
 import type { ClipRect, TimelineViewport } from "./geometry";
 import { frameToX } from "./geometry";

@@ -26,19 +26,19 @@ const nextConfig: NextConfig = {
    * Next must therefore compile them itself.
    */
   transpilePackages: [
-    "@cutaway/types",
-    "@cutaway/utils",
-    "@cutaway/timeline-engine",
-    "@cutaway/media-engine",
-    "@cutaway/animation-engine",
-    "@cutaway/render-engine",
-    "@cutaway/project-io",
-    "@cutaway/playback-engine",
-    "@cutaway/history-engine",
-    "@cutaway/mask-engine",
-    "@cutaway/caption-engine",
-    "@cutaway/color-engine",
-    "@cutaway/ui",
+    "@mooney/types",
+    "@mooney/utils",
+    "@mooney/timeline-engine",
+    "@mooney/media-engine",
+    "@mooney/animation-engine",
+    "@mooney/render-engine",
+    "@mooney/project-io",
+    "@mooney/playback-engine",
+    "@mooney/history-engine",
+    "@mooney/mask-engine",
+    "@mooney/caption-engine",
+    "@mooney/color-engine",
+    "@mooney/ui",
   ],
 };
 

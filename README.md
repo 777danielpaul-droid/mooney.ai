@@ -1,6 +1,6 @@
 <div align="center">
 
-# Cutaway
+# Mooney AI Studios
 
 An open-source, local-first, AI-ready video editor for creators — running
 entirely in your browser.
@@ -77,8 +77,8 @@ keys. Your footage never leaves your machine.
   with snapping, ripple delete, split, and drag-to-trim. Add tracks as you need
   them.
 - **Media, local** — import video, audio, and images; everything is stored in
-  IndexedDB and autosaves. Projects save to / open from plain-JSON `.cutaway`
-  files you can diff in git.
+  IndexedDB and autosaves. Projects save to / open from plain-JSON `.mooney`
+  files you can diff in git (older `.cutaway` files still open).
 - **WebGL preview** — a PixiJS compositor renders the timeline in realtime. It
   consumes the _same_ resolved scene the exporter does, so **what you export is
   what you previewed**.
@@ -153,7 +153,7 @@ Vitest
 
 ## Contributing
 
-Cutaway is built in the open, and contributions of any size are welcome: code,
+Mooney AI Studios is built in the open, and contributions of any size are welcome: code,
 docs, testing on other browsers, bug reports, and design feedback.
 
 - **New here?** Pick a

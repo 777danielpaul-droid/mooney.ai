@@ -14,7 +14,7 @@
  * requests — one entry per request, in the same sequence.
  */
 
-import type { Frame, Id, ProjectDocument } from "@cutaway/types";
+import type { Frame, Id, ProjectDocument } from "@mooney/types";
 import { resolveScene } from "./scene";
 
 /**

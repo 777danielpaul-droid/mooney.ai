@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Clip, ProjectDocument, Track } from "@cutaway/types";
-import { staticValue } from "@cutaway/types";
-import { createClip, createProject, createTrack } from "@cutaway/utils";
-import { createEllipseMask } from "@cutaway/mask-engine";
-import { createColorGrade } from "@cutaway/utils";
+import type { Clip, ProjectDocument, Track } from "@mooney/types";
+import { staticValue } from "@mooney/types";
+import { createClip, createProject, createTrack } from "@mooney/utils";
+import { createEllipseMask } from "@mooney/mask-engine";
+import { createColorGrade } from "@mooney/utils";
 import { resolveScene, sourceTimeFor, transitionOpacity } from "../scene";
 
 function videoContent(mediaId = "m1", speed = 1, sourceInFrame = 0) {

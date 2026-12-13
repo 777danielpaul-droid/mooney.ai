@@ -1,4 +1,4 @@
-# Contributing to Cutaway
+# Contributing to Mooney AI Studios
 
 Thanks for helping build an open, local-first video editor. This guide covers
 setup, the conventions that keep the codebase coherent, and how to add features
@@ -57,7 +57,7 @@ pnpm build          # production build
 ```
 
 Turborepo caches these, so re-runs are fast. To target one package:
-`pnpm --filter @cutaway/timeline-engine test`.
+`pnpm --filter @mooney/timeline-engine test`.
 
 ## The rules that matter
 

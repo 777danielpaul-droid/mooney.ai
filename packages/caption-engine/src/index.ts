@@ -1,5 +1,5 @@
 /**
- * `@cutaway/caption-engine` — caption block operations and style presets.
+ * `@mooney/caption-engine` — caption block operations and style presets.
  *
  * Pure and DOM-free. Captions are word-level data; this package builds and
  * edits the on-screen blocks and resolves which word is active at a frame, so

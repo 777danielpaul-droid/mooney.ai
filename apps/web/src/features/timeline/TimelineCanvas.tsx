@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { Frame, Id } from "@cutaway/types";
-import { DEFAULT_SNAP_THRESHOLD_PX, snapClipDrag, snapFrame } from "@cutaway/timeline-engine";
+import type { Frame, Id } from "@mooney/types";
+import { DEFAULT_SNAP_THRESHOLD_PX, snapClipDrag, snapFrame } from "@mooney/timeline-engine";
+import { ExportCancelledError } from "@mooney/export-engine";
 import {
   hitTestCaptionBlock,
   hitTestClip,
+  hitTestClipButton,
   layoutCaptionTracks,
   layoutTracks,
   RULER_HEIGHT,
@@ -16,6 +18,7 @@ import {
   visibleClips,
   xToFrame,
   type CaptionBlockRect,
+  type ClipControls,
   type ClipRect,
   type TimelineViewport,
 } from "./geometry";
@@ -28,6 +31,10 @@ import {
   unionKeyframeFrames,
 } from "./keyframeOverlay";
 import { useElementSize } from "@/hooks/useElementSize";
+import { exportProjectToBlob } from "@/features/export/exportProject";
+import { projectForClipsExport } from "@/features/export/projectForClipsExport";
+import { triggerDownload } from "@/features/export/downloadBlob";
+import { useMediaImportContext } from "@/features/media/MediaImportProvider";
 import { selectClipsArray, selectOrderedTracks, useEditorStore } from "@/state/editorStore";
 
 /**
@@ -76,10 +83,14 @@ export function TimelineCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
   const themeRef = useRef<TimelineTheme | null>(null);
   const clipRectsRef = useRef<ClipRect[]>([]);
+  const clipControlsRef = useRef<ReadonlyMap<Id, ClipControls>>(new Map());
   const captionRectsRef = useRef<CaptionBlockRect[]>([]);
   const dragRef = useRef<DragMode>({ kind: "none" });
 
   const [snapGuideFrame, setSnapGuideFrame] = useState<Frame | null>(null);
+  const [exportingClipId, setExportingClipId] = useState<Id | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const { store } = useMediaImportContext();
 
   // Shared with the preview: measuring via ResizeObserver alone is not reliable
   // enough for first paint (see the hook for why).
@@ -102,6 +113,8 @@ export function TimelineCanvas() {
   const moveCaptionBlock = useEditorStore((state) => state.moveCaptionBlock);
   const trimCaptionBlock = useEditorStore((state) => state.trimCaptionBlock);
   const endGesture = useEditorStore((state) => state.endGesture);
+  const toggleMuteClips = useEditorStore((state) => state.toggleMuteClips);
+  const detachAudioFromSelected = useEditorStore((state) => state.detachAudioFromSelected);
 
   const captionTracks = useEditorStore(
     useShallow((state) => Object.values(state.project.entities.captionTracks)),
@@ -152,6 +165,33 @@ export function TimelineCanvas() {
     const rects = visibleClips(clips, layouts, viewport);
     clipRectsRef.current = rects;
 
+    // Which clips get mute / detach-audio buttons. Every video and audio clip
+    // gets a mute button: muting is harmless, and the audio probe is not reliable
+    // in every browser, so it must not decide whether the button exists. Only
+    // "detach" depends on the footage really having sound.
+    const clipControls = new Map<Id, ClipControls>();
+    for (const { clip } of rects) {
+      const { content } = clip;
+      const controls: ClipControls = {
+        canExport: true,
+        canMute: false,
+        muted: false,
+        canDetach: false,
+      };
+      if (content.kind === "audio") {
+        controls.canMute = true;
+        controls.muted = content.muted;
+      } else if (content.kind === "video") {
+        const hasAudio = project.entities.media[content.mediaId]?.metadata.hasAudio ?? false;
+        controls.canMute = true;
+        controls.muted = content.muted;
+        // detachAudio refuses muted clips, so the button only offers what works.
+        controls.canDetach = hasAudio && !content.muted;
+      }
+      clipControls.set(clip.id, controls);
+    }
+    clipControlsRef.current = clipControls;
+
     const captionLanes = layoutCaptionTracks(captionTracks, totalTracksHeight(tracks));
     const captionBlockRects = visibleCaptionBlocks(captionLanes, viewport);
     captionRectsRef.current = captionBlockRects;
@@ -179,6 +219,7 @@ export function TimelineCanvas() {
       inPoint,
       outPoint,
       selectedClipIds,
+      clipControls,
       snapGuideFrame,
       keyframes,
       fps,
@@ -195,6 +236,7 @@ export function TimelineCanvas() {
     pixelsPerFrame,
     tracks,
     clips,
+    project.entities.media,
     captionTracks,
     markers,
     playhead,
@@ -279,6 +321,33 @@ export function TimelineCanvas() {
     [scrollFrame, pixelsPerFrame, size],
   );
 
+  const exportClip = useCallback(
+    async (clipId: Id) => {
+      if (exportingClipId) return;
+      const state = useEditorStore.getState();
+      const clip = state.project.entities.clips[clipId];
+      if (!clip) return;
+      const project = projectForClipsExport(state.project, [clipId], clip.name);
+      if (!project) return;
+
+      setExportingClipId(clipId);
+      setExportError(null);
+      try {
+        const { blob, filename } = await exportProjectToBlob(project, store(), {
+          settings: project.exportSettings,
+        });
+        triggerDownload(blob, filename);
+      } catch (error) {
+        if (!(error instanceof ExportCancelledError)) {
+          setExportError(error instanceof Error ? error.message : "Clip export failed.");
+        }
+      } finally {
+        setExportingClipId(null);
+      }
+    },
+    [exportingClipId, store],
+  );
+
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
       const canvas = canvasRef.current;
@@ -320,6 +389,23 @@ export function TimelineCanvas() {
             grabOffsetFrames: frame - rect.block.startFrame,
             durationFrames: rect.block.endFrame - rect.block.startFrame,
           };
+        }
+        return;
+      }
+
+      // The mute / detach-audio buttons sit on top of the clip body, so they are
+      // tested first. A press acts immediately and never starts a move or trim.
+      const buttonHit = hitTestClipButton(x, y, clipRectsRef.current, clipControlsRef.current);
+      if (buttonHit) {
+        if (buttonHit.kind === "mute") {
+          toggleMuteClips([buttonHit.clipId]);
+        } else if (buttonHit.kind === "export") {
+          void exportClip(buttonHit.clipId);
+        } else {
+          // Detach works on the selection, so make this clip the selection first;
+          // afterwards the new audio clip is selected, ready to be replaced.
+          selectClips([buttonHit.clipId]);
+          detachAudioFromSelected();
         }
         return;
       }
@@ -378,13 +464,35 @@ export function TimelineCanvas() {
       project.entities.clips,
       selectClips,
       selectedClipIds,
+      toggleMuteClips,
+      detachAudioFromSelected,
+      exportClip,
     ],
   );
 
   const handlePointerMove = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
       const drag = dragRef.current;
-      if (drag.kind === "none") return;
+      if (drag.kind === "none") {
+        // Hovering: show a pointer and a tooltip over the in-clip buttons.
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const { x, y } = localPoint(event);
+        const over = hitTestClipButton(x, y, clipRectsRef.current, clipControlsRef.current);
+        canvas.style.cursor = over ? "pointer" : "";
+        if (!over) {
+          canvas.title = "";
+        } else if (over.kind === "detach") {
+          canvas.title = "Detach audio to its own track (E)";
+        } else if (over.kind === "export") {
+          canvas.title = exportingClipId ? "Exporting this clip…" : "Download this clip as video";
+        } else {
+          canvas.title = clipControlsRef.current.get(over.clipId)?.muted
+            ? "Unmute clip (M)"
+            : "Mute clip (M)";
+        }
+        return;
+      }
 
       const { x, y } = localPoint(event);
       const viewport = viewportNow();
@@ -504,6 +612,7 @@ export function TimelineCanvas() {
       updateClip,
       moveCaptionBlock,
       trimCaptionBlock,
+      exportingClipId,
     ],
   );
 
@@ -609,6 +718,17 @@ export function TimelineCanvas() {
         onPointerCancel={handlePointerUp}
         onDoubleClick={handleDoubleClick}
       />
+      {exportError && (
+        <div
+          role="alert"
+          className="border-danger/40 bg-danger/10 text-danger text-2xs absolute bottom-2 left-2 rounded-sm border px-2 py-1"
+        >
+          {exportError}
+          <button className="ml-2 underline" onClick={() => setExportError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
     </div>
   );
 }

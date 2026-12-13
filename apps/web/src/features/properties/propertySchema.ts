@@ -1,4 +1,4 @@
-import type { Animatable, Clip, Vec2 } from "@cutaway/types";
+import type { Animatable, Clip, Vec2 } from "@mooney/types";
 
 /**
  * The registry of animatable clip properties.

@@ -1,11 +1,14 @@
-import type { Frame, Id, Marker } from "@cutaway/types";
-import { formatTimecode } from "@cutaway/timeline-engine";
+import type { Frame, Id, Marker } from "@mooney/types";
+import { formatTimecode } from "@mooney/timeline-engine";
 import {
   chooseTickInterval,
+  clipButtonRects,
   frameToX,
   RULER_HEIGHT,
   type CaptionBlockRect,
   type CaptionLaneLayout,
+  type ClipButtonRect,
+  type ClipControls,
   type ClipRect,
   type TimelineViewport,
   type TrackLayout,
@@ -90,6 +93,8 @@ export interface RenderTimelineArgs {
   inPoint: Frame | null;
   outPoint: Frame | null;
   selectedClipIds: readonly Id[];
+  /** Mute / detach-audio button state per clip; clips without sound have no entry. */
+  clipControls: ReadonlyMap<Id, ClipControls>;
   /** Frame of the active snap guide during a drag, if any. */
   snapGuideFrame: Frame | null;
   /**
@@ -304,7 +309,7 @@ const TRACK_GREYS = [
 ];
 
 function drawClips(args: RenderTimelineArgs): void {
-  const { ctx, clipRects, layouts, selectedClipIds, theme } = args;
+  const { ctx, clipRects, layouts, selectedClipIds, clipControls, theme } = args;
   const selected = new Set(selectedClipIds);
 
   for (const rect of clipRects) {
@@ -314,7 +319,100 @@ function drawClips(args: RenderTimelineArgs): void {
       layouts.findIndex((layout) => layout.track.id === rect.clip.trackId),
     );
     const color = TRACK_GREYS[trackIndex % TRACK_GREYS.length] ?? TRACK_GREYS[0]!;
-    drawClip(ctx, rect, isSelected, theme, color);
+    const controls = clipControls.get(rect.clip.id);
+    drawClip(ctx, rect, isSelected, theme, color, clipButtonRects(rect, controls), controls);
+  }
+}
+
+/**
+ * The export, mute and detach-audio buttons on a clip: smoked-glass chips with a
+ * line icon, so they read as part of the card and stay legible over any
+ * visualizer bar. A muted clip's speaker turns red with a cross, which doubles
+ * as the "this clip is silent" indicator.
+ */
+function drawClipButtons(
+  ctx: CanvasRenderingContext2D,
+  buttons: readonly ClipButtonRect[],
+  controls: ClipControls | undefined,
+): void {
+  for (const button of buttons) {
+    const { x, y, size } = button;
+    const cx = x + size / 2;
+    const cy = y + size / 2;
+    const muted = button.kind === "mute" && controls?.muted === true;
+
+    ctx.save();
+
+    ctx.beginPath();
+    ctx.roundRect(x, y, size, size, 4);
+    ctx.fillStyle = muted ? "rgba(70, 12, 18, 0.72)" : "rgba(8, 8, 18, 0.62)";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = muted ? "rgba(255, 120, 130, 0.7)" : "rgba(255, 255, 255, 0.3)";
+    ctx.stroke();
+
+    const ink = muted ? "hsl(0 90% 78%)" : "rgba(255, 255, 255, 0.95)";
+    ctx.fillStyle = ink;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    if (button.kind === "mute") {
+      // Speaker body.
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, cy - 2);
+      ctx.lineTo(cx - 2.5, cy - 2);
+      ctx.lineTo(cx + 0.5, cy - 4.5);
+      ctx.lineTo(cx + 0.5, cy + 4.5);
+      ctx.lineTo(cx - 2.5, cy + 2);
+      ctx.lineTo(cx - 5, cy + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      if (muted) {
+        ctx.moveTo(cx + 2.5, cy - 2.5);
+        ctx.lineTo(cx + 6.5, cy + 2.5);
+        ctx.moveTo(cx + 6.5, cy - 2.5);
+        ctx.lineTo(cx + 2.5, cy + 2.5);
+      } else {
+        ctx.arc(cx + 0.5, cy, 3, -0.9, 0.9);
+        ctx.moveTo(cx + 0.5 + 5.2 * Math.cos(-0.9), cy + 5.2 * Math.sin(-0.9));
+        ctx.arc(cx + 0.5, cy, 5.2, -0.9, 0.9);
+      }
+      ctx.stroke();
+    } else if (button.kind === "detach") {
+      // Detach: the picture (a frame outline) above its sound (waveform bars),
+      // with a gap between them to say "these are now two things".
+      ctx.beginPath();
+      ctx.roundRect(cx - 5, cy - 5.5, 10, 4, 1);
+      ctx.stroke();
+
+      const bars = [2.5, 5, 3.5, 4.5];
+      bars.forEach((barHeight, index) => {
+        const bx = cx - 4.5 + index * 3;
+        ctx.beginPath();
+        ctx.moveTo(bx, cy + 3.5 - barHeight / 2);
+        ctx.lineTo(bx, cy + 3.5 + barHeight / 2);
+        ctx.stroke();
+      });
+    } else {
+      // Download: an arrow into a tray, matching the download icon elsewhere.
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 5);
+      ctx.lineTo(cx, cy + 2);
+      ctx.moveTo(cx - 3.5, cy - 1.5);
+      ctx.lineTo(cx, cy + 2);
+      ctx.lineTo(cx + 3.5, cy - 1.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, cy + 5);
+      ctx.lineTo(cx + 5, cy + 5);
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 }
 
@@ -379,6 +477,8 @@ function drawClip(
   isSelected: boolean,
   theme: TimelineTheme,
   color: string,
+  buttons: readonly ClipButtonRect[],
+  controls: ClipControls | undefined,
 ): void {
   const { clip } = rect;
 
@@ -465,9 +565,11 @@ function drawClip(
   // Labels are skipped rather than clipped on narrow clips: a truncated
   // one-character label is noise, not information.
   if (width > 36) {
+    // Stop the label short of the buttons rather than letting it run under them.
+    const labelRight = buttons[0] ? buttons[0].x - 4 : x + width - 6;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x + 6, y, width - 12, height);
+    ctx.rect(x + 6, y, Math.max(0, labelRight - (x + 6)), height);
     ctx.clip();
 
     ctx.fillStyle = theme.clipText;
@@ -490,6 +592,8 @@ function drawClip(
     ctx.textBaseline = "top";
     ctx.fillText("🔒", x + width - 4, y + 4);
   }
+
+  drawClipButtons(ctx, buttons, controls);
 
   ctx.restore();
 }

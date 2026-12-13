@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { staticValue } from "@cutaway/types";
-import type { Mask } from "@cutaway/types";
+import { staticValue } from "@mooney/types";
+import type { Mask } from "@mooney/types";
 import {
   ELLIPSE_SEGMENTS,
   expandPolygon,

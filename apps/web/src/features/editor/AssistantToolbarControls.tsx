@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { LogIn, LogOut, Sparkles } from "lucide-react";
-import { Button, IconButton } from "@cutaway/ui";
+import { Button, IconButton } from "@mooney/ui";
 import { isProviderReady, providerLabel } from "./assistantProviders";
 import { useAssistantStore } from "./assistantStore";
 

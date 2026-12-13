@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { IconButton } from "@cutaway/ui";
+import { IconButton } from "@mooney/ui";
 
 /**
  * The keyboard shortcut reference.
@@ -36,6 +36,8 @@ const GROUPS: { title: string; shortcuts: Shortcut[] }[] = [
     shortcuts: [
       { keys: ["S"], description: "Split the clip at the playhead" },
       { keys: ["mod", "D"], description: "Duplicate the selection" },
+      { keys: ["M"], description: "Mute / unmute the selected clips" },
+      { keys: ["E"], description: "Detach the audio of the selected video to its own track" },
       { keys: ["Delete"], description: "Delete the selection" },
       { keys: ["Esc"], description: "Clear the selection" },
       { keys: ["mod", "Z"], description: "Undo" },

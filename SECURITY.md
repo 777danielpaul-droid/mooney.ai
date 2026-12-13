@@ -1,7 +1,8 @@
 # Security Policy
 
-Cutaway runs entirely in the browser and has no backend. Even so, bugs in media
-parsing, project-file loading (`.cutaway` JSON), or plugin loading can matter.
+Mooney AI Studios runs entirely in the browser and has no backend. Even so, bugs in media
+parsing, project-file loading (`.mooney` JSON, older `.cutaway` files still load), or plugin
+loading can matter.
 
 ## Reporting a vulnerability
 

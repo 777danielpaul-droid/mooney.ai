@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Captions, Clapperboard, FolderOpen, type LucideIcon } from "lucide-react";
-import { Panel, cn } from "@cutaway/ui";
+import { Panel, cn } from "@mooney/ui";
 import { MediaPanel } from "@/features/media/MediaPanel";
 import { CaptionsPanel } from "@/features/captions/CaptionsPanel";
 import { VideoGeneratePanel } from "@/features/video/VideoGeneratePanel";

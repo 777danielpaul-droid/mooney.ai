@@ -1,7 +1,7 @@
 "use client";
 
-import { createMediaStore } from "@cutaway/media-engine";
-import type { Id } from "@cutaway/types";
+import { createMediaStore } from "@mooney/media-engine";
+import type { Id } from "@mooney/types";
 import { useEditorStore } from "@/state/editorStore";
 import type { VideoMode, VideoSettings } from "./videoSettings";
 

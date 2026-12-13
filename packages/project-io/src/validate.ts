@@ -9,8 +9,8 @@
  * would be the worst possible outcome for someone with hours of work in it.
  */
 
-import type { Clip, MediaAsset, ProjectDocument, Track } from "@cutaway/types";
-import { createProject } from "@cutaway/utils";
+import type { Clip, MediaAsset, ProjectDocument, Track } from "@mooney/types";
+import { createProject } from "@mooney/utils";
 
 export type IssueSeverity = "dropped" | "repaired";
 

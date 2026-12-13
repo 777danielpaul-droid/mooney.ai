@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import type { ExportProgress } from "@cutaway/export-engine";
-import { ExportCancelledError } from "@cutaway/export-engine";
-import type { ExportSettings } from "@cutaway/types";
+import type { ExportProgress } from "@mooney/export-engine";
+import { ExportCancelledError } from "@mooney/export-engine";
+import type { ExportSettings } from "@mooney/types";
 import { useEditorStore } from "@/state/editorStore";
 import { useMediaImportContext } from "@/features/media/MediaImportProvider";
 import { exportProjectToBlob } from "./exportProject";
+import { triggerDownload } from "./downloadBlob";
 
 export interface ExportController {
   isExporting: boolean;
@@ -73,17 +74,4 @@ export function useExport(): ExportController {
   }, []);
 
   return { isExporting, progress, error, done, start, cancel };
-}
-
-/** Saves a Blob to disk via a transient object URL. */
-function triggerDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  // Revoke on the next tick so the download has a chance to start.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

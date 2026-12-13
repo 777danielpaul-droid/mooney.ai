@@ -1,8 +1,8 @@
 "use client";
 
 import { create } from "zustand";
-import { createMediaStore, importFiles } from "@cutaway/media-engine";
-import { createId } from "@cutaway/utils";
+import { createMediaStore, importFiles } from "@mooney/media-engine";
+import { createId } from "@mooney/utils";
 import { useEditorStore } from "@/state/editorStore";
 import { loadSettings as loadAssistantSettings } from "@/features/editor/assistantProviders";
 import { generateVideo, type GenerateVideoInput, type VideoProgress } from "./videoProviders";

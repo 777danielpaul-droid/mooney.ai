@@ -7,7 +7,7 @@
  * are starting points, every field editable per track.
  */
 
-import type { CaptionPreset } from "@cutaway/types";
+import type { CaptionPreset } from "@mooney/types";
 
 export const CAPTION_PRESETS: CaptionPreset[] = [
   {

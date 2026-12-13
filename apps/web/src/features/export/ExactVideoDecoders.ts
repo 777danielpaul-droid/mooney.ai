@@ -1,9 +1,9 @@
 "use client";
 
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
-import type { MediaBlobStore } from "@cutaway/media-engine";
-import type { VideoDecodeSchedule } from "@cutaway/render-engine";
-import type { Id, ProjectDocument } from "@cutaway/types";
+import type { MediaBlobStore } from "@mooney/media-engine";
+import type { VideoDecodeSchedule } from "@mooney/render-engine";
+import type { Id, ProjectDocument } from "@mooney/types";
 
 /**
  * Frame-exact video decoding for export.

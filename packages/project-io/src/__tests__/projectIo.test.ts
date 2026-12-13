@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { SCHEMA_VERSION, staticValue } from "@cutaway/types";
-import { createClip, createProject, createTrack } from "@cutaway/utils";
+import { SCHEMA_VERSION, staticValue } from "@mooney/types";
+import { createClip, createProject, createTrack } from "@mooney/utils";
 import {
   parseProjectFile,
   projectFileName,
   referencedBlobKeys,
   serializeProject,
   PROJECT_FILE_MAGIC,
+  LEGACY_PROJECT_FILE_MAGIC,
 } from "../serialize";
 import { validateProject } from "../validate";
 import { migrateDocument } from "../migrate";
-import type { MediaAsset, ProjectDocument } from "@cutaway/types";
+import type { MediaAsset, ProjectDocument } from "@mooney/types";
 
 function imageAsset(id: string): MediaAsset {
   return {
@@ -90,9 +91,20 @@ describe("parseProjectFile", () => {
     if (!result.ok) expect(result.error).toMatch(/valid JSON/i);
   });
 
-  it("rejects a JSON file that is not an Cutaway project", () => {
+  it("rejects a JSON file that is not a Mooney AI Studios project", () => {
     const result = parseProjectFile(JSON.stringify({ magic: "something.else" }));
     expect(result.ok).toBe(false);
+  });
+
+  it("still reads files written under the old project magic", () => {
+    const wrapped = JSON.stringify({
+      magic: LEGACY_PROJECT_FILE_MAGIC,
+      fileVersion: 1,
+      savedAt: 0,
+      appVersion: "0.0.0",
+      project: populatedProject(),
+    });
+    expect(parseProjectFile(wrapped).ok).toBe(true);
   });
 
   it("accepts a bare document with no envelope", () => {
@@ -250,8 +262,8 @@ describe("projectFileName", () => {
   it("produces a filesystem-safe name", () => {
     // Disallowed characters are stripped, then whitespace runs collapse to a
     // single dash — so "/ " does not leave a double dash behind.
-    expect(projectFileName("My Video / 2026!")).toBe("My-Video-2026.cutaway");
-    expect(projectFileName("   ")).toBe("untitled.cutaway");
+    expect(projectFileName("My Video / 2026!")).toBe("My-Video-2026.mooney");
+    expect(projectFileName("   ")).toBe("untitled.mooney");
   });
 });
 

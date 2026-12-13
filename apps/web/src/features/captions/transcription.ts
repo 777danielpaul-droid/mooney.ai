@@ -1,6 +1,6 @@
 "use client";
 
-import type { CaptionWord } from "@cutaway/types";
+import type { CaptionWord } from "@mooney/types";
 
 /**
  * Transcription behind an interface.
