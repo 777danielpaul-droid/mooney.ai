@@ -136,7 +136,10 @@ function SignInCard({ onOpenSettings }: { onOpenSettings: () => void }) {
 function Chat() {
   const lines = useAssistantStore((state) => state.lines);
   const busy = useAssistantStore((state) => state.busy);
+  const pendingDelete = useAssistantStore((state) => state.pendingDelete);
   const send = useAssistantStore((state) => state.send);
+  const confirmPendingDelete = useAssistantStore((state) => state.confirmPendingDelete);
+  const cancelPendingDelete = useAssistantStore((state) => state.cancelPendingDelete);
   const [draft, setDraft] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -172,6 +175,31 @@ function Chat() {
         {lines.map((line) => (
           <Line key={line.id} line={line} />
         ))}
+
+        {pendingDelete && (
+          <div
+            role="group"
+            aria-label="Confirm clip deletion"
+            className="border-border-subtle bg-surface-raised flex flex-col gap-2 rounded-md border p-3 text-xs"
+          >
+            <p className="text-text-primary font-medium">
+              Delete these {pendingDelete.ids.length} clips?
+            </p>
+            <ul className="text-text-secondary max-h-24 list-inside list-disc overflow-y-auto break-words">
+              {pendingDelete.names.map((name, index) => (
+                <li key={`${pendingDelete.ids[index]}-${index}`}>{name}</li>
+              ))}
+            </ul>
+            <div className="flex justify-end gap-2">
+              <Button size="sm" onClick={cancelPendingDelete}>
+                Cancel
+              </Button>
+              <Button size="sm" variant="primary" onClick={confirmPendingDelete}>
+                Delete clips
+              </Button>
+            </div>
+          </div>
+        )}
 
         {busy && <p className="text-text-tertiary animate-pulse text-xs">Thinking…</p>}
         <div ref={endRef} />

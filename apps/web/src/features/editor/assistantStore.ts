@@ -11,7 +11,13 @@ import {
   type PuterUser,
 } from "./assistantPuter";
 import { buildSystemPrompt } from "./assistantKnowledge";
-import { TOOL_SPECS, runTool, toolLabel } from "./assistantTools";
+import {
+  TOOL_SPECS,
+  deleteClipIds,
+  deleteClipNames,
+  runTool,
+  toolLabel,
+} from "./assistantTools";
 import {
   DEFAULT_SETTINGS,
   chatWithProvider,
@@ -51,6 +57,7 @@ interface AssistantState {
   settings: ProviderSettings;
   lines: ChatLine[];
   busy: boolean;
+  pendingDelete: { ids: string[]; names: string[] } | null;
 
   setOpen: (open: boolean) => void;
   initAuth: () => Promise<void>;
@@ -60,6 +67,8 @@ interface AssistantState {
   signOut: () => void;
   send: (text: string) => Promise<void>;
   clearChat: () => void;
+  confirmPendingDelete: () => void;
+  cancelPendingDelete: () => void;
 }
 
 /** Hard cap on model <-> tool round trips per user message. */
@@ -94,6 +103,7 @@ export const useAssistantStore = create<AssistantState>()((set, get) => {
     settings: DEFAULT_SETTINGS,
     lines: [],
     busy: false,
+    pendingDelete: null,
 
     setOpen: (open) => set({ open }),
 
@@ -125,7 +135,7 @@ export const useAssistantStore = create<AssistantState>()((set, get) => {
       const switched = get().settings.provider !== settings.provider;
       if (switched) apiHistory = [];
       saveSettings(settings);
-      set(switched ? { settings, lines: [] } : { settings });
+      set(switched ? { settings, lines: [], pendingDelete: null } : { settings });
     },
 
     // Must call `puter.auth.signIn()` before any `await`: it opens a popup, which
@@ -151,12 +161,36 @@ export const useAssistantStore = create<AssistantState>()((set, get) => {
     signOut: () => {
       void getPuter()?.auth.signOut();
       apiHistory = [];
-      set({ authStatus: "signedOut", user: null, lines: [], authError: null });
+      set({
+        authStatus: "signedOut",
+        user: null,
+        lines: [],
+        authError: null,
+        pendingDelete: null,
+      });
     },
 
     clearChat: () => {
       apiHistory = [];
-      set({ lines: [] });
+      set({ lines: [], pendingDelete: null });
+    },
+
+    confirmPendingDelete: () => {
+      const pendingDelete = get().pendingDelete;
+      if (!pendingDelete) return;
+      set({ pendingDelete: null });
+      const result = runTool(
+        "delete_clips",
+        { clip_ids: pendingDelete.ids },
+        { confirmed: true },
+      );
+      addLine("action", "delete clips confirmed", result.includes('"ok":false'));
+    },
+
+    cancelPendingDelete: () => {
+      if (!get().pendingDelete) return;
+      set({ pendingDelete: null });
+      addLine("action", "delete clips cancelled");
     },
 
     send: async (text) => {
@@ -224,7 +258,26 @@ export const useAssistantStore = create<AssistantState>()((set, get) => {
           if (reply) addLine("assistant", reply);
 
           for (const call of calls) {
-            const result = runTool(call.function.name, call.function.arguments);
+            let result: string;
+            if (call.function.name === "delete_clips") {
+              const ids = deleteClipIds(call.function.arguments);
+              if (get().pendingDelete) {
+                result = JSON.stringify({
+                  ok: false,
+                  error: "A deletion is already awaiting confirmation.",
+                });
+              } else if (ids.length > 0) {
+                set({ pendingDelete: { ids, names: deleteClipNames(ids) } });
+                result = JSON.stringify({
+                  ok: false,
+                  confirmation_required: true,
+                });
+              } else {
+                result = runTool(call.function.name, call.function.arguments);
+              }
+            } else {
+              result = runTool(call.function.name, call.function.arguments);
+            }
             addLine("action", toolLabel(call.function.name), result.includes('"ok":false'));
             apiHistory.push({ role: "tool", tool_call_id: call.id, content: result });
           }

@@ -100,7 +100,7 @@ function secondsToFrame(seconds: number): number {
   return Math.max(0, Math.round(seconds * fps));
 }
 
-function execute(name: string, args: Args): Record<string, unknown> {
+function execute(name: string, args: Args, confirmed = false): Record<string, unknown> {
   const store = useEditorStore.getState();
   const { project } = store;
 
@@ -192,6 +192,7 @@ function execute(name: string, args: Args): Record<string, unknown> {
     }
 
     case "delete_clips": {
+      if (!confirmed) return { ok: false, confirmation_required: true };
       const ids = Array.isArray(args.clip_ids)
         ? args.clip_ids.filter((id) => typeof id === "string")
         : [];
@@ -326,12 +327,26 @@ function execute(name: string, args: Args): Record<string, unknown> {
 }
 
 /** Runs one tool call and returns the JSON string handed back to the model. */
-export function runTool(name: string, rawArguments: string | Record<string, unknown>): string {
+export function runTool(
+  name: string,
+  rawArguments: string | Record<string, unknown>,
+  options: { confirmed?: boolean } = {},
+): string {
   try {
-    return JSON.stringify(execute(name, parseArgs(rawArguments)));
+    return JSON.stringify(execute(name, parseArgs(rawArguments), options.confirmed));
   } catch (error) {
     return JSON.stringify(fail(error instanceof Error ? error.message : "Tool failed."));
   }
+}
+
+export function deleteClipIds(rawArguments: string | Record<string, unknown>): string[] {
+  const ids = parseArgs(rawArguments).clip_ids;
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+}
+
+export function deleteClipNames(ids: string[]): string[] {
+  const clips = useEditorStore.getState().project.entities.clips;
+  return ids.map((id) => clips[id]?.name ?? `Unknown clip (${id})`);
 }
 
 const tool = (
@@ -396,7 +411,7 @@ export const TOOL_SPECS: PuterToolSpec[] = [
   ),
   tool(
     "delete_clips",
-    "Delete clips by id. The gap is closed (ripple delete). The user can undo this.",
+    "Delete clips by id after the user explicitly confirms in the app. The gap is closed (ripple delete); the user can undo this.",
     { clip_ids: { type: "array", items: { type: "string" } } },
     ["clip_ids"],
   ),
