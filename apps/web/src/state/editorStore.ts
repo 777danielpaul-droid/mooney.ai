@@ -14,13 +14,16 @@ import type {
 import {
   clipCarriesAudio,
   computeDuration,
+  copyClipGroup,
   detachAudio,
   duplicateClip,
   moveClip,
+  pasteClipGroup,
   rippleDelete,
   rippleInsert,
   setClipMuted,
   splitClip,
+  type ClipGroupClipboard,
 } from "@mooney/timeline-engine";
 import { retimeBlock, shiftBlock } from "@mooney/caption-engine";
 import { createClipForAsset, trackKindForAsset } from "@mooney/media-engine";
@@ -72,6 +75,8 @@ export interface EditorState {
   /** Leftmost visible frame in the timeline viewport. */
   scrollFrame: number;
   selectedClipIds: Id[];
+  /** Snapshot of the last copied clip group. View state: never saved or undone. */
+  clipboard: ClipGroupClipboard | null;
   isPlaying: boolean;
   snapEnabled: boolean;
   /** Export in-point (inclusive), or null for "from the start". */
@@ -105,10 +110,18 @@ export interface EditorState {
   splitAtPlayhead: () => void;
   /** Duplicates each selected clip directly after itself, ripple-shifting its track. */
   duplicateSelected: () => void;
+  /** Snapshots the selected clips as one group, including the gaps between them. */
+  copySelectedClips: () => void;
+  /** Pastes the copied group at the playhead, preserving relative timing and tracks. */
+  pasteClips: () => void;
   deleteSelected: () => void;
   setTrackFlag: (trackId: Id, flag: "locked" | "hidden" | "muted", value: boolean) => void;
+  /** Sets an audio track's volume. Merged so a slider drag is one undo step. */
+  setTrackVolume: (trackId: Id, volume: number) => void;
   /** Adds an empty track. Video tracks go on top (front); audio tracks at the bottom. */
   addTrack: (kind: "video" | "audio") => void;
+  /** Removes an empty track. Tracks with clips are kept to avoid losing edits. */
+  removeTrack: (trackId: Id) => void;
 
   /**
    * Mutes the given clips' own audio, or unmutes them if every one is already
@@ -130,6 +143,11 @@ export interface EditorState {
    * at `startFrame` (ripple-shifting later clips on that track).
    */
   addClipFromAsset: (assetId: Id, startFrame?: Frame) => void;
+  /**
+   * Places a generated stem at the source clip's position on a free audio track
+   * and mutes the source, so the separation is audible immediately.
+   */
+  addStemClip: (assetId: Id, sourceClipId: Id) => void;
 
   /** Adds or replaces a caption track by id. */
   upsertCaptionTrack: (track: CaptionTrackData, label: string) => void;
@@ -203,6 +221,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   pixelsPerFrame: DEFAULT_PIXELS_PER_FRAME,
   scrollFrame: 0,
   selectedClipIds: [],
+  clipboard: null,
   isPlaying: false,
   snapEnabled: true,
   inPoint: null,
@@ -385,6 +404,75 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       };
     }),
 
+  copySelectedClips: () =>
+    set((state) => {
+      const selected = state.selectedClipIds
+        .map((id) => state.project.entities.clips[id])
+        .filter((clip): clip is Clip => clip !== undefined);
+      const copied = copyClipGroup(selected);
+      // Copying nothing clears the clipboard, so a later paste cannot resurrect
+      // a group the user has long forgotten about.
+      if (!copied) return state.clipboard === null ? state : { clipboard: null };
+      return { clipboard: copied };
+    }),
+
+  pasteClips: () =>
+    set((state) => {
+      const group = state.clipboard;
+      if (!group) return state;
+
+      const atFrame = state.playhead;
+      const tracks = { ...state.project.entities.tracks };
+      let trackOrder = [...state.project.trackOrder];
+
+      // Prefer the original track. If it was removed or locked, reuse a free
+      // track of the same kind, and create one as a last resort — a paste must
+      // not silently drop the audio half of a copied video/audio pair.
+      const assignTrack = (sourceTrackId: Id): Id | null => {
+        const source = tracks[sourceTrackId];
+        if (source && !source.locked) return source.id;
+
+        const kind = source?.kind ?? "video";
+        const fallback = trackOrder
+          .map((id) => tracks[id])
+          .find((track): track is Track => Boolean(track) && track.kind === kind && !track.locked);
+        if (fallback) return fallback.id;
+
+        const created = createTrack({
+          kind,
+          index: Object.values(tracks).filter((track) => track.kind === kind).length,
+        });
+        tracks[created.id] = created;
+        trackOrder = [...trackOrder, created.id];
+        return created.id;
+      };
+
+      const pasted = pasteClipGroup(group, atFrame, assignTrack, () => createId("clip"));
+      if (!pasted) return state;
+
+      const clips = { ...state.project.entities.clips };
+      for (const [trackId, frames] of pasted.insertedFramesByTrack) {
+        const trackClips = Object.values(clips).filter((clip) => clip.trackId === trackId);
+        for (const shifted of rippleInsert(trackClips, atFrame, frames)) {
+          clips[shifted.id] = shifted;
+        }
+      }
+      for (const clip of pasted.clips) clips[clip.id] = clip;
+
+      return {
+        selectedClipIds: pasted.clips.map((clip) => clip.id),
+        ...commit(
+          state,
+          withDerived({
+            ...state.project,
+            entities: { ...state.project.entities, tracks, clips },
+            trackOrder,
+          }),
+          pasted.clips.length === 1 ? "Paste clip" : `Paste ${pasted.clips.length} clips`,
+        ),
+      };
+    }),
+
   deleteSelected: () =>
     set((state) => {
       const { selectedClipIds } = state;
@@ -448,6 +536,30 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
           modifiedAt: Date.now(),
         },
         `Add ${kind} track`,
+      );
+    }),
+
+  removeTrack: (trackId) =>
+    set((state) => {
+      const track = state.project.entities.tracks[trackId];
+      if (!track) return state;
+      // Deleting a populated track would silently throw away edits; the UI
+      // disables the button in that case, and this guards non-UI callers too.
+      if (Object.values(state.project.entities.clips).some((clip) => clip.trackId === trackId)) {
+        return state;
+      }
+
+      const tracks = { ...state.project.entities.tracks };
+      delete tracks[trackId];
+      return commit(
+        state,
+        {
+          ...state.project,
+          entities: { ...state.project.entities, tracks },
+          trackOrder: state.project.trackOrder.filter((id) => id !== trackId),
+          modifiedAt: Date.now(),
+        },
+        `Remove ${track.name}`,
       );
     }),
 
@@ -565,6 +677,27 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       );
     }),
 
+  setTrackVolume: (trackId, volume) =>
+    set((state) => {
+      const track = state.project.entities.tracks[trackId];
+      const next = Math.min(1, Math.max(0, volume));
+      if (!track || track.volume === next) return state;
+
+      return commit(
+        state,
+        {
+          ...state.project,
+          entities: {
+            ...state.project.entities,
+            tracks: { ...state.project.entities.tracks, [trackId]: { ...track, volume: next } },
+          },
+          modifiedAt: Date.now(),
+        },
+        `Set ${track.name} volume`,
+        `track-volume:${trackId}`,
+      );
+    }),
+
   replaceProject: (project) =>
     // View state is reset alongside the document: a playhead or selection
     // carried over from the previous project would point at clips that no
@@ -576,6 +709,9 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       playhead: 0,
       scrollFrame: 0,
       selectedClipIds: [],
+      // A group copied from another project may reference media that is not in
+      // this document, so it must not survive the swap.
+      clipboard: null,
       isPlaying: false,
       inPoint: null,
       outPoint: null,
@@ -871,6 +1007,83 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
             trackOrder,
           }),
           "Add clip",
+        ),
+      };
+    }),
+
+  addStemClip: (assetId, sourceClipId) =>
+    set((state) => {
+      const asset = state.project.entities.media[assetId];
+      const source = state.project.entities.clips[sourceClipId];
+      if (!asset || !source) return state;
+
+      const start = source.startFrame;
+      const end = start + source.durationFrames;
+      const clips = { ...state.project.entities.clips };
+      const tracks = { ...state.project.entities.tracks };
+      let trackOrder = [...state.project.trackOrder];
+
+      const isFree = (trackId: Id) =>
+        !Object.values(clips).some(
+          (other) =>
+            other.trackId === trackId &&
+            other.startFrame < end &&
+            other.startFrame + other.durationFrames > start,
+        );
+
+      // Lay the stem over the source, not after it: it is the same performance
+      // with the vocal removed, so it belongs at exactly the same time.
+      let target = trackOrder
+        .map((id) => tracks[id])
+        .find(
+          (track): track is Track =>
+            Boolean(track) && track.kind === "audio" && !track.locked && isFree(track.id),
+        );
+      if (!target) {
+        target = createTrack({
+          kind: "audio",
+          index: Object.values(tracks).filter((track) => track.kind === "audio").length,
+        });
+        tracks[target.id] = target;
+        trackOrder = [...trackOrder, target.id];
+      }
+
+      const generated = createClipForAsset({
+        asset,
+        trackId: target.id,
+        startFrame: start,
+        projectFrameRate: state.project.settings.frameRate,
+        projectResolution: state.project.settings.resolution,
+      });
+      const sourceContent = source.content;
+      const carriesSource = sourceContent.kind === "audio" || sourceContent.kind === "video";
+      const stem: Clip = {
+        ...generated,
+        durationFrames: source.durationFrames,
+        content:
+          generated.content.kind === "audio"
+            ? {
+                ...generated.content,
+                sourceInFrame: carriesSource ? sourceContent.sourceInFrame : 0,
+                speed: carriesSource ? sourceContent.speed : 1,
+              }
+            : generated.content,
+      };
+      clips[stem.id] = stem;
+
+      const muted = setClipMuted(source, true);
+      if (muted) clips[source.id] = muted;
+
+      return {
+        selectedClipIds: [stem.id],
+        ...commit(
+          state,
+          withDerived({
+            ...state.project,
+            entities: { ...state.project.entities, tracks, clips },
+            trackOrder,
+          }),
+          "Separate vocals",
         ),
       };
     }),

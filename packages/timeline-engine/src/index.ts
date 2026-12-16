@@ -8,4 +8,5 @@
 export * from "./time";
 export * from "./range";
 export * from "./operations";
+export * from "./clipboard";
 export * from "./snapping";

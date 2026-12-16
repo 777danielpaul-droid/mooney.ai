@@ -2,6 +2,8 @@
 
 import {
   Braces,
+  ClipboardCopy,
+  ClipboardPaste,
   Copy,
   Magnet,
   Scissors,
@@ -23,6 +25,7 @@ export function TimelinePanel() {
   const duration = useEditorStore((state) => state.project.durationFrames);
   const snapEnabled = useEditorStore((state) => state.snapEnabled);
   const selectionCount = useEditorStore((state) => state.selectedClipIds.length);
+  const hasClipboard = useEditorStore((state) => state.clipboard !== null);
 
   const inPoint = useEditorStore((state) => state.inPoint);
   const outPoint = useEditorStore((state) => state.outPoint);
@@ -31,6 +34,8 @@ export function TimelinePanel() {
   const toggleSnap = useEditorStore((state) => state.toggleSnap);
   const splitAtPlayhead = useEditorStore((state) => state.splitAtPlayhead);
   const duplicateSelected = useEditorStore((state) => state.duplicateSelected);
+  const copySelectedClips = useEditorStore((state) => state.copySelectedClips);
+  const pasteClips = useEditorStore((state) => state.pasteClips);
   const deleteSelected = useEditorStore((state) => state.deleteSelected);
   const setInPoint = useEditorStore((state) => state.setInPoint);
   const setOutPoint = useEditorStore((state) => state.setOutPoint);
@@ -39,7 +44,7 @@ export function TimelinePanel() {
   const hasRange = inPoint !== null || outPoint !== null;
 
   return (
-    <Panel bare className="border-border-subtle border-t">
+    <Panel bare className="border-border-subtle scrollbar-purple border-t">
       <div className="flex h-full flex-col">
         <div className="border-border-subtle flex h-9 shrink-0 items-center gap-1 border-b px-2">
           <span className="tabular text-text-primary text-sm">{formatTimecode(playhead, fps)}</span>
@@ -59,6 +64,22 @@ export function TimelinePanel() {
             onClick={duplicateSelected}
           >
             <Copy size={14} />
+          </IconButton>
+          <IconButton
+            size="sm"
+            label="Copy selection (Cmd/Ctrl+C)"
+            disabled={selectionCount === 0}
+            onClick={copySelectedClips}
+          >
+            <ClipboardCopy size={14} />
+          </IconButton>
+          <IconButton
+            size="sm"
+            label="Paste at playhead (Cmd/Ctrl+V)"
+            disabled={!hasClipboard}
+            onClick={pasteClips}
+          >
+            <ClipboardPaste size={14} />
           </IconButton>
           <IconButton
             size="sm"

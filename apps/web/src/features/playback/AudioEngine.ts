@@ -3,6 +3,7 @@
 import type { Id, ProjectDocument } from "@mooney/types";
 import type { MediaBlobStore } from "@mooney/media-engine";
 import { resolveAudioTimeline, type ResolvedAudioClip } from "@mooney/render-engine";
+import { withoutCenterVocals } from "@/features/audio/vocalRemoval";
 import { attachAnalyser } from "./audioMeter";
 
 /**
@@ -27,6 +28,8 @@ export class AudioEngine {
   private context: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
   private readonly buffers = new Map<Id, AudioBuffer>();
+  /** Vocal-free variants, cached by media id so processing happens only once. */
+  private readonly vocalFree = new Map<Id, AudioBuffer>();
   private readonly decoding = new Map<Id, Promise<AudioBuffer | null>>();
   private scheduled: ScheduledSource[] = [];
 
@@ -140,8 +143,19 @@ export class AudioEngine {
     const startedAt = context.currentTime;
 
     for (const clip of resolveAudioTimeline(project, fromFrame, project.durationFrames)) {
-      const buffer = this.buffers.get(clip.mediaId);
-      if (!buffer || clip.durationSeconds <= 0) continue;
+      const sourceBuffer = this.buffers.get(clip.mediaId);
+      if (!sourceBuffer || clip.durationSeconds <= 0) continue;
+
+      let buffer = sourceBuffer;
+      if (clip.removeVocals) {
+        const cached = this.vocalFree.get(clip.mediaId);
+        if (cached) {
+          buffer = cached;
+        } else {
+          buffer = withoutCenterVocals(context, sourceBuffer);
+          this.vocalFree.set(clip.mediaId, buffer);
+        }
+      }
 
       const when = startedAt + clip.startSeconds / rate;
       const realDuration = clip.durationSeconds / rate;
@@ -179,6 +193,7 @@ export class AudioEngine {
   destroy(): void {
     this.stopAll();
     this.buffers.clear();
+    this.vocalFree.clear();
     attachAnalyser(null);
     this.analyser = null;
     void this.context?.close();

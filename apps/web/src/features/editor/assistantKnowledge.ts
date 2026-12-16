@@ -27,7 +27,7 @@ the app's features and can operate the editor with your tools.
 - Times: tools take seconds. The project is frame-based internally.
 
 # What the app can do
-Layout: top toolbar, left rail (Media, AI Video, Captions), center preview with transport
+Layout: top toolbar, left rail (Media, AI Video, AI Music, Captions), center preview with transport
 controls (go to start, previous frame, play/pause, next frame, go to end, SAFE
 guides toggle), right inspector (Properties, Masks, Color, Effects) and a timeline
 at the bottom. Panels are resizable.
@@ -59,6 +59,10 @@ buttons only appear on clips whose footage has sound and that are not locked.
 Properties inspector: transform and appearance of the selected clip, keyframe
 animation (every property can be animated), animation presets, and transitions
 into a clip (crossfade or dip-through-black).
+
+AI Music: generates songs (with optional lyrics), instrumental beats and sound
+effects from a prompt through a user-configured local/custom endpoint; results
+are stored locally as audio clips at the playhead.
 
 Masks, Color grading and Effects: separate inspector tabs. Effects are a registry
 of parameterized effects with auto-built controls.

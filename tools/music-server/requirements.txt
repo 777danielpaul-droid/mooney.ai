@@ -1,0 +1,4 @@
+# Only needed for real generation. The --stub mode needs none of these.
+torch
+transformers>=4.40
+numpy

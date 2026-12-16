@@ -113,6 +113,20 @@ export function useKeyboardShortcuts(onSave?: () => void): void {
           state.duplicateSelected();
           return;
 
+        case "c":
+        case "C":
+          if (!event.metaKey && !event.ctrlKey) break;
+          event.preventDefault();
+          state.copySelectedClips();
+          return;
+
+        case "v":
+        case "V":
+          if (!event.metaKey && !event.ctrlKey) break;
+          event.preventDefault();
+          state.pasteClips();
+          return;
+
         case "m":
         case "M":
           if (event.metaKey || event.ctrlKey) return;

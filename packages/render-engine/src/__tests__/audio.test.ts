@@ -95,6 +95,23 @@ describe("resolveAudioTimeline", () => {
     });
   });
 
+  it("carries the per-clip vocal-removal flag into the mix plan", () => {
+    const track = audioTrack();
+    const clip = createClip({
+      id: "c1",
+      trackId: track.id,
+      startFrame: 0,
+      durationFrames: 30,
+      content: audioContent(),
+    });
+
+    expect(resolveAudioTimeline(projectWith([track], [clip]), 0, 60)[0]!.removeVocals).toBe(false);
+    expect(
+      resolveAudioTimeline(projectWith([track], [{ ...clip, removeVocals: true }]), 0, 60)[0]!
+        .removeVocals,
+    ).toBe(true);
+  });
+
   it("multiplies clip volume by track volume for gain", () => {
     const track = audioTrack({ volume: 0.5 });
     const clip = createClip({

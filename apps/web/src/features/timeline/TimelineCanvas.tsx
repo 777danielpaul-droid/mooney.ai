@@ -36,6 +36,7 @@ import { projectForClipsExport } from "@/features/export/projectForClipsExport";
 import { triggerDownload } from "@/features/export/downloadBlob";
 import { useMediaImportContext } from "@/features/media/MediaImportProvider";
 import { selectClipsArray, selectOrderedTracks, useEditorStore } from "@/state/editorStore";
+import { ClipMenu } from "./ClipMenu";
 
 /**
  * The canvas timeline.
@@ -90,6 +91,20 @@ export function TimelineCanvas() {
   const [snapGuideFrame, setSnapGuideFrame] = useState<Frame | null>(null);
   const [exportingClipId, setExportingClipId] = useState<Id | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [clipMenu, setClipMenu] = useState<{ clipId: Id; x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!clipMenu) return;
+    // The menu is anchored to a screen position; scrolling or resizing would
+    // leave it pointing at nothing.
+    const close = () => setClipMenu(null);
+    window.addEventListener("wheel", close, { passive: true });
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("wheel", close);
+      window.removeEventListener("resize", close);
+    };
+  }, [clipMenu]);
   const { store } = useMediaImportContext();
 
   // Shared with the preview: measuring via ResizeObserver alone is not reliable
@@ -113,8 +128,6 @@ export function TimelineCanvas() {
   const moveCaptionBlock = useEditorStore((state) => state.moveCaptionBlock);
   const trimCaptionBlock = useEditorStore((state) => state.trimCaptionBlock);
   const endGesture = useEditorStore((state) => state.endGesture);
-  const toggleMuteClips = useEditorStore((state) => state.toggleMuteClips);
-  const detachAudioFromSelected = useEditorStore((state) => state.detachAudioFromSelected);
 
   const captionTracks = useEditorStore(
     useShallow((state) => Object.values(state.project.entities.captionTracks)),
@@ -228,6 +241,8 @@ export function TimelineCanvas() {
       levels: useEditorStore.getState().isPlaying
         ? readBands(visualizerBandCount(size.width))
         : null,
+      // Sparks are a playback-only flourish; a paused marker stays calm.
+      sparkTimeMs: useEditorStore.getState().isPlaying ? performance.now() : null,
       theme: themeRef.current,
     });
   }, [
@@ -393,20 +408,12 @@ export function TimelineCanvas() {
         return;
       }
 
-      // The mute / detach-audio buttons sit on top of the clip body, so they are
-      // tested first. A press acts immediately and never starts a move or trim.
+      // The burger chip sits on top of the clip body, so it is tested first.
+      // Opening the menu must not start a move or trim.
       const buttonHit = hitTestClipButton(x, y, clipRectsRef.current, clipControlsRef.current);
       if (buttonHit) {
-        if (buttonHit.kind === "mute") {
-          toggleMuteClips([buttonHit.clipId]);
-        } else if (buttonHit.kind === "export") {
-          void exportClip(buttonHit.clipId);
-        } else {
-          // Detach works on the selection, so make this clip the selection first;
-          // afterwards the new audio clip is selected, ready to be replaced.
-          selectClips([buttonHit.clipId]);
-          detachAudioFromSelected();
-        }
+        selectClips([buttonHit.clipId]);
+        setClipMenu({ clipId: buttonHit.clipId, x: event.clientX, y: event.clientY });
         return;
       }
 
@@ -464,9 +471,6 @@ export function TimelineCanvas() {
       project.entities.clips,
       selectClips,
       selectedClipIds,
-      toggleMuteClips,
-      detachAudioFromSelected,
-      exportClip,
     ],
   );
 
@@ -480,17 +484,7 @@ export function TimelineCanvas() {
         const { x, y } = localPoint(event);
         const over = hitTestClipButton(x, y, clipRectsRef.current, clipControlsRef.current);
         canvas.style.cursor = over ? "pointer" : "";
-        if (!over) {
-          canvas.title = "";
-        } else if (over.kind === "detach") {
-          canvas.title = "Detach audio to its own track (E)";
-        } else if (over.kind === "export") {
-          canvas.title = exportingClipId ? "Exporting this clip…" : "Download this clip as video";
-        } else {
-          canvas.title = clipControlsRef.current.get(over.clipId)?.muted
-            ? "Unmute clip (M)"
-            : "Mute clip (M)";
-        }
+        canvas.title = over ? "Clip actions" : "";
         return;
       }
 
@@ -612,7 +606,6 @@ export function TimelineCanvas() {
       updateClip,
       moveCaptionBlock,
       trimCaptionBlock,
-      exportingClipId,
     ],
   );
 
@@ -728,6 +721,15 @@ export function TimelineCanvas() {
             Dismiss
           </button>
         </div>
+      )}
+      {clipMenu && (
+        <ClipMenu
+          clipId={clipMenu.clipId}
+          x={clipMenu.x}
+          y={clipMenu.y}
+          onExport={(id) => void exportClip(id)}
+          onClose={() => setClipMenu(null)}
+        />
       )}
     </div>
   );

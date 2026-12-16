@@ -100,6 +100,29 @@ keys. Your footage never leaves your machine.
   bill per second, and custom endpoints are also supported. Generated MP4s land
   in the local media library and at the playhead; nothing is sent unless you press
   Generate.
+- **AI music (opt-in)** — the left rail also has an AI Music panel for songs
+  (optional lyrics), instrumental beats and sound effects. It talks only to a
+  local/custom endpoint you configure (e.g. MusicGen or Hugging Face) and adds
+  the result as an audio clip at the playhead.
+
+### Local music endpoint
+
+A ready-to-run endpoint lives in `tools/music-server/`:
+
+```bash
+# Test the whole browser pipeline without downloading a model (returns a tone):
+python3 tools/music-server/server.py --stub --port 5000
+
+# Real MusicGen (first run downloads facebook/musicgen-small):
+python3 -m pip install -r tools/music-server/requirements.txt
+python3 tools/music-server/server.py --port 5000
+```
+
+In the AI Music panel set **Endpoint URL** to `http://localhost:5000/generate`
+and **Format** to **Generic JSON**. The server answers with CORS headers and
+`audio/wav`; the file is imported into the media library and placed at the
+playhead.
+
 - **Color & effects** — color grading (exposure, contrast, saturation, and more)
   with look presets, plus an open-world effects registry (Gaussian blur, noise,
   and anything a plugin adds).

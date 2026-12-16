@@ -36,6 +36,8 @@ const GROUPS: { title: string; shortcuts: Shortcut[] }[] = [
     shortcuts: [
       { keys: ["S"], description: "Split the clip at the playhead" },
       { keys: ["mod", "D"], description: "Duplicate the selection" },
+      { keys: ["mod", "C"], description: "Copy the selected clips as one group" },
+      { keys: ["mod", "V"], description: "Paste at the playhead, including gaps and effects" },
       { keys: ["M"], description: "Mute / unmute the selected clips" },
       { keys: ["E"], description: "Detach the audio of the selected video to its own track" },
       { keys: ["Delete"], description: "Delete the selection" },
@@ -47,6 +49,7 @@ const GROUPS: { title: string; shortcuts: Shortcut[] }[] = [
   {
     title: "Timeline",
     shortcuts: [
+      { keys: ["Shift", "Click"], description: "Add or remove a clip from the selection" },
       { keys: ["I"], description: "Set the in point for export" },
       { keys: ["O"], description: "Set the out point for export" },
       { keys: ["N"], description: "Toggle snapping" },

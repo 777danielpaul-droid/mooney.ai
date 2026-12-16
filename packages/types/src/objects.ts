@@ -205,6 +205,11 @@ export interface Clip {
   grade: ColorGrade | null;
   /** Transition from the previous clip on the track into this one, or null. */
   transitionIn: ClipTransition | null;
+  /**
+   * Remove centre-panned vocals from this clip's audio (L−R cancellation).
+   * Optional so projects saved before this setting still load unchanged.
+   */
+  removeVocals?: boolean;
 
   locked: boolean;
   hidden: boolean;

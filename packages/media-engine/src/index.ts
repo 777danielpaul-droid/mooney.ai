@@ -11,6 +11,7 @@ export * from "./mime";
 export * from "./storage";
 export * from "./probe";
 export * from "./waveform";
+export * from "./wav";
 export * from "./import";
 export * from "./clip";
 export * from "./gc";

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Captions, Clapperboard, FolderOpen, type LucideIcon } from "lucide-react";
+import { Captions, Clapperboard, FolderOpen, Music2, type LucideIcon } from "lucide-react";
 import { Panel, cn } from "@mooney/ui";
 import { MediaPanel } from "@/features/media/MediaPanel";
 import { CaptionsPanel } from "@/features/captions/CaptionsPanel";
 import { VideoGeneratePanel } from "@/features/video/VideoGeneratePanel";
+import { MusicPanel } from "@/features/music/MusicPanel";
 
 /**
  * The left rail and its active panel.
@@ -29,6 +30,7 @@ interface SidebarSection {
 const SECTIONS: SidebarSection[] = [
   { id: "media", label: "Media", icon: FolderOpen },
   { id: "video", label: "AI Video", icon: Clapperboard },
+  { id: "music", label: "AI Music", icon: Music2 },
   { id: "captions", label: "Captions", icon: Captions },
 ];
 
@@ -73,6 +75,8 @@ export function LeftSidebar() {
             <MediaPanel />
           ) : active.id === "video" ? (
             <VideoGeneratePanel />
+          ) : active.id === "music" ? (
+            <MusicPanel />
           ) : (
             <CaptionsPanel />
           )}

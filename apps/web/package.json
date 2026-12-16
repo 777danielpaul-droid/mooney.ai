@@ -32,6 +32,7 @@
     "mediabunny": "^1.55.1",
     "mp4-muxer": "^5.2.2",
     "next": "16.2.10",
+    "onnxruntime-web": "1.26.0-dev.20260416-b7804b056c",
     "pixi.js": "^8.19.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",

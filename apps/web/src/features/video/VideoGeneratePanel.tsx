@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Camera, LoaderCircle, Upload, WandSparkles, X } from "lucide-react";
+import { Camera, KeyRound, LoaderCircle, Upload, WandSparkles } from "lucide-react";
 import type { MediaAsset } from "@mooney/types";
-import { Button, IconButton } from "@mooney/ui";
+import { Button, IconButton, ModelPicker } from "@mooney/ui";
 import { useShallow } from "zustand/react/shallow";
 import { useMediaImportContext } from "@/features/media/MediaImportProvider";
 import { useEditorStore } from "@/state/editorStore";
 import { useVideoStore } from "./videoStore";
+import { GenerationJobList, useIsGenerating } from "@/features/generate/GenerationJobList";
 import { frameFromPreview, importReferenceAsset } from "./frameFromPreview";
+import { useApiKeysStore } from "@/features/settings/apiKeysStore";
 import {
   AGNES_VIDEO_MODELS,
   OPENCODE_VIDEO_MODELS,
@@ -36,10 +38,7 @@ export function VideoGeneratePanel() {
 
   const settings = useVideoStore((state) => state.settings);
   const setSettings = useVideoStore((state) => state.setSettings);
-  const jobs = useVideoStore((state) => state.jobs);
   const generate = useVideoStore((state) => state.generate);
-  const cancel = useVideoStore((state) => state.cancel);
-  const dismiss = useVideoStore((state) => state.dismiss);
   const playhead = useEditorStore((state) => state.playhead);
 
   const assets = useEditorStore(useShallow((state) => Object.values(state.project.entities.media)));
@@ -71,7 +70,7 @@ export function VideoGeneratePanel() {
     (settings.provider === "opencode" || settings.provider === "agnes") && mode === "video"
       ? "text"
       : mode;
-  const busy = jobs.some((job) => job.status === "running");
+  const busy = useIsGenerating("video");
   const hasKey = settings.provider === "custom" || config.apiKey.trim().length > 0;
   const modelSuggestions =
     settings.provider === "agnes"
@@ -193,6 +192,16 @@ export function VideoGeneratePanel() {
         </label>
       )}
 
+      <Button
+        size="sm"
+        variant="ghost"
+        className="px-1"
+        icon={<KeyRound size={12} />}
+        onClick={() => useApiKeysStore.getState().setOpen(true)}
+      >
+        Alle API-Keys verwalten
+      </Button>
+
       <p className="text-text-tertiary text-2xs leading-relaxed">
         {settings.provider === "agnes" ? (
           <>
@@ -229,18 +238,12 @@ export function VideoGeneratePanel() {
 
       <label className="flex flex-col gap-1">
         <span className="text-text-secondary text-2xs">Model</span>
-        <input
-          type="text"
-          list="known-video-models"
+        <ModelPicker
           value={config.model}
-          onChange={(event) => patchConfig({ model: event.target.value })}
-          className="bg-surface-input text-text-primary rounded-xs px-2 py-1.5 font-mono text-xs focus:outline-none"
+          options={modelSuggestions}
+          onChange={(model) => patchConfig({ model })}
+          placeholder="Modell wählen oder eingeben"
         />
-        <datalist id="known-video-models">
-          {modelSuggestions.map((model) => (
-            <option key={model} value={model} />
-          ))}
-        </datalist>
       </label>
 
       <div className="flex flex-col gap-1">
@@ -477,50 +480,7 @@ export function VideoGeneratePanel() {
         />
       </div>
 
-      {jobs.length > 0 && (
-        <div className="border-border-subtle flex flex-col gap-2 border-t pt-2">
-          {jobs.map((job) => (
-            <div key={job.id} className="border-border-subtle rounded-xs border p-2">
-              <div className="flex items-start gap-1.5">
-                <p
-                  className="text-text-primary text-2xs min-w-0 flex-1 truncate"
-                  title={job.prompt}
-                >
-                  {job.prompt}
-                </p>
-                {job.status === "running" ? (
-                  <IconButton size="sm" label="Cancel generation" onClick={() => cancel(job.id)}>
-                    <X size={12} />
-                  </IconButton>
-                ) : (
-                  <IconButton size="sm" label="Dismiss" onClick={() => dismiss(job.id)}>
-                    <X size={12} />
-                  </IconButton>
-                )}
-              </div>
-              <p
-                className={`text-2xs ${
-                  job.status === "failed"
-                    ? "text-[hsl(0_80%_72%)]"
-                    : job.status === "succeeded"
-                      ? "text-accent"
-                      : "text-text-tertiary"
-                }`}
-              >
-                {job.status === "failed" && <AlertCircle size={11} className="mr-1 inline" />}
-                {job.phase}
-                {job.progress !== null && ` · ${job.progress}%`}
-              </p>
-              {job.status === "running" && job.progress !== null && (
-                <div className="bg-surface-raised mt-1 h-1 overflow-hidden rounded-full">
-                  <div className="bg-accent h-full" style={{ width: `${job.progress}%` }} />
-                </div>
-              )}
-              {job.error && <p className="text-text-tertiary text-2xs mt-1">{job.error}</p>}
-            </div>
-          ))}
-        </div>
-      )}
+      <GenerationJobList kind="video" />
     </div>
   );
 }

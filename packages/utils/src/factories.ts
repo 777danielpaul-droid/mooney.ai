@@ -20,6 +20,7 @@ import type {
   Track,
   TrackKind,
   Transform,
+  Vec2,
 } from "@mooney/types";
 import { SCHEMA_VERSION, staticValue } from "@mooney/types";
 import { createId } from "./id";
@@ -111,14 +112,16 @@ export interface CreateClipOptions {
   content: ClipContent;
 }
 
-export function createClip(options: CreateClipOptions): Clip {
+/**
+ * The visual defaults every fresh clip starts with. Kept as one object so a
+ * "reset to default" action can never drift from what a newly imported clip
+ * actually looks like.
+ */
+export function createClipDefaults(): Pick<
+  Clip,
+  "transform" | "appearance" | "masks" | "effects" | "grade" | "transitionIn" | "removeVocals"
+> {
   return {
-    id: options.id ?? createId("clip"),
-    name: options.name ?? defaultClipName(options.content),
-    trackId: options.trackId,
-    startFrame: options.startFrame,
-    durationFrames: options.durationFrames,
-    content: options.content,
     transform: createTransform(),
     appearance: createAppearance(),
     masks: [],
@@ -127,10 +130,91 @@ export function createClip(options: CreateClipOptions): Clip {
     // every project file with values that mean "do nothing".
     grade: null,
     transitionIn: null,
+    removeVocals: false,
+  };
+}
+
+export function createClip(options: CreateClipOptions): Clip {
+  return {
+    id: options.id ?? createId("clip"),
+    name: options.name ?? defaultClipName(options.content),
+    trackId: options.trackId,
+    startFrame: options.startFrame,
+    durationFrames: options.durationFrames,
+    content: options.content,
+    ...createClipDefaults(),
     locked: false,
     hidden: false,
     groupId: null,
   };
+}
+
+export interface ResetClipOptions {
+  /**
+   * The clip's scale as it was on import. Media clips carry a baked-in fit
+   * scale that is part of their default look, not a user effect — passing it
+   * here keeps a reset from shrinking an imported image to a single pixel.
+   * Defaults to 1 for text, shapes and media without dimensions.
+   */
+  scale?: Vec2;
+}
+
+/**
+ * Removes everything applied on top of a clip — effects, masks, grading,
+ * transitions, and all transform/appearance edits including animation — in one
+ * pure operation. Identity, content, timing and clip flags are deliberately
+ * preserved: the user wants the effects off, not the clip deleted.
+ *
+ * Callers route this through `updateClip`, so the whole reset is one undo step.
+ */
+export function resetClipToDefault(clip: Clip, options: ResetClipOptions = {}): Clip {
+  const defaults = createClipDefaults();
+  return {
+    ...clip,
+    ...defaults,
+    transform: {
+      ...defaults.transform,
+      scale: staticValue(options.scale ?? { x: 1, y: 1 }),
+    },
+  };
+}
+
+/**
+ * Whether a clip differs from its reset baseline. Used to keep "Reset to
+ * default" disabled on untouched clips, so a click never creates an empty undo
+ * entry.
+ */
+export function hasClipStyleEdits(clip: Clip, options: ResetClipOptions = {}): boolean {
+  const baseline = resetClipToDefault(clip, options);
+  return (
+    !deepEqual(clip.transform, baseline.transform) ||
+    !deepEqual(clip.appearance, baseline.appearance) ||
+    !deepEqual(clip.masks, baseline.masks) ||
+    !deepEqual(clip.effects, baseline.effects) ||
+    !deepEqual(clip.grade, baseline.grade) ||
+    !deepEqual(clip.transitionIn, baseline.transitionIn) ||
+    !deepEqual(clip.removeVocals, baseline.removeVocals)
+  );
+}
+
+/** Order-independent structural equality for the document's plain JSON values. */
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((item, index) => deepEqual(item, b[index]));
+  }
+  if (typeof a === "object" && typeof b === "object" && a !== null && b !== null) {
+    const left = a as Record<string, unknown>;
+    const right = b as Record<string, unknown>;
+    const leftKeys = Object.keys(left).sort();
+    const rightKeys = Object.keys(right).sort();
+    return (
+      leftKeys.length === rightKeys.length &&
+      leftKeys.every((key, index) => key === rightKeys[index] && deepEqual(left[key], right[key]))
+    );
+  }
+  return false;
 }
 
 function defaultClipName(content: ClipContent): string {

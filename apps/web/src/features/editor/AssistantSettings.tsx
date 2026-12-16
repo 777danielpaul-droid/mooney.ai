@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, Eye, EyeOff } from "lucide-react";
-import { Button } from "@mooney/ui";
+import { Check, Eye, EyeOff, KeyRound } from "lucide-react";
+import { Button, ModelPicker } from "@mooney/ui";
 import {
   PROVIDER_OPTIONS,
   isProviderReady,
@@ -10,6 +10,30 @@ import {
   type ProviderSettings,
 } from "./assistantProviders";
 import { useAssistantStore } from "./assistantStore";
+import { useApiKeysStore } from "@/features/settings/apiKeysStore";
+
+const MODEL_OPTIONS: Record<Exclude<ProviderId, "puter">, string[]> = {
+  anthropic: [
+    "claude-sonnet-5-5",
+    "claude-opus-5-5",
+    "claude-haiku-5-5",
+    "claude-sonnet-4-6",
+    "claude-opus-4-8",
+  ],
+  openai: ["gpt-5.4-mini", "gpt-5.4", "gpt-6.1-sol", "gpt-6.3-astra", "gpt-5.6-luna", "gpt-5-nano"],
+  opencode: [
+    "glm-5.3",
+    "glm-5.3-flash",
+    "kimi-k3",
+    "kimi-k2.6",
+    "minimax-m3",
+    "gpt-6.1-sol",
+    "claude-sonnet-5-5",
+    "big-pickle",
+  ],
+  opencodeLocal: ["opencode/big-pickle", "opencode/muse-spark-1.3-contributor-free"],
+  ollama: ["llama3.2", "qwen3:8b", "gpt-oss:20b", "mistral", "llama3.1"],
+};
 
 const DESCRIPTIONS: Record<ProviderId, string> = {
   puter:
@@ -59,6 +83,17 @@ export function AssistantSettings({ onDone }: { onDone: () => void }) {
           {ready ? "Ready" : "Setup needed"}
         </span>
       </div>
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={<KeyRound size={13} />}
+        onClick={() => {
+          onDone();
+          useApiKeysStore.getState().setOpen(true);
+        }}
+      >
+        Alle API-Keys verwalten
+      </Button>
 
       <label className="flex flex-col gap-1">
         <span className="text-text-secondary text-xs">Service</span>
@@ -98,11 +133,15 @@ export function AssistantSettings({ onDone }: { onDone: () => void }) {
               </a>
             }
           />
-          <Field
-            label="Model"
-            value={draft.anthropic.model}
-            onChange={(model) => patch("anthropic", { model })}
-          />
+          <label className="flex flex-col gap-1">
+            <span className="text-text-secondary text-xs">Model</span>
+            <ModelPicker
+              value={draft.anthropic.model}
+              options={MODEL_OPTIONS.anthropic}
+              onChange={(model) => patch("anthropic", { model })}
+              placeholder="Claude-Modell wählen"
+            />
+          </label>
         </>
       )}
 
@@ -114,11 +153,15 @@ export function AssistantSettings({ onDone }: { onDone: () => void }) {
             onChange={(apiKey) => patch("openai", { apiKey })}
             placeholder="sk-..."
           />
-          <Field
-            label="Model"
-            value={draft.openai.model}
-            onChange={(model) => patch("openai", { model })}
-          />
+          <label className="flex flex-col gap-1">
+            <span className="text-text-secondary text-xs">Model</span>
+            <ModelPicker
+              value={draft.openai.model}
+              options={MODEL_OPTIONS.openai}
+              onChange={(model) => patch("openai", { model })}
+              placeholder="OpenAI-Modell wählen"
+            />
+          </label>
           <Field
             label="Base URL"
             value={draft.openai.baseUrl}
@@ -142,13 +185,18 @@ export function AssistantSettings({ onDone }: { onDone: () => void }) {
               </a>
             }
           />
-          <Field
-            label="Model"
-            value={draft.opencode.model}
-            onChange={(model) => patch("opencode", { model })}
-            placeholder="glm-5.3"
-            hint="Fixed endpoint: https://opencode.ai/inference/openai/v1"
-          />
+          <label className="flex flex-col gap-1">
+            <span className="text-text-secondary text-xs">Model</span>
+            <ModelPicker
+              value={draft.opencode.model}
+              options={MODEL_OPTIONS.opencode}
+              onChange={(model) => patch("opencode", { model })}
+              placeholder="glm-5.3"
+            />
+            <span className="text-text-tertiary text-[11px] leading-relaxed">
+              Fixed endpoint: https://opencode.ai/inference/openai/v1
+            </span>
+          </label>
         </>
       )}
 
@@ -161,12 +209,15 @@ export function AssistantSettings({ onDone }: { onDone: () => void }) {
             placeholder="http://localhost:8000/v1"
             hint="The OpenAI-compatible endpoint of your local bridge."
           />
-          <Field
-            label="Model"
-            value={draft.opencodeLocal.model}
-            onChange={(model) => patch("opencodeLocal", { model })}
-            placeholder="opencode/..."
-          />
+          <label className="flex flex-col gap-1">
+            <span className="text-text-secondary text-xs">Model</span>
+            <ModelPicker
+              value={draft.opencodeLocal.model}
+              options={MODEL_OPTIONS.opencodeLocal}
+              onChange={(model) => patch("opencodeLocal", { model })}
+              placeholder="opencode/..."
+            />
+          </label>
           <SecretField
             label="API key (optional)"
             value={draft.opencodeLocal.apiKey}
@@ -184,13 +235,18 @@ export function AssistantSettings({ onDone }: { onDone: () => void }) {
             onChange={(baseUrl) => patch("ollama", { baseUrl })}
             placeholder="http://localhost:11434/v1"
           />
-          <Field
-            label="Model"
-            value={draft.ollama.model}
-            onChange={(model) => patch("ollama", { model })}
-            placeholder="llama3.2"
-            hint="Must support tool calling for the assistant to edit the timeline."
-          />
+          <label className="flex flex-col gap-1">
+            <span className="text-text-secondary text-xs">Model</span>
+            <ModelPicker
+              value={draft.ollama.model}
+              options={MODEL_OPTIONS.ollama}
+              onChange={(model) => patch("ollama", { model })}
+              placeholder="llama3.2"
+            />
+            <span className="text-text-tertiary text-[11px] leading-relaxed">
+              Must support tool calling for the assistant to edit the timeline.
+            </span>
+          </label>
           <SecretField
             label="API key (cloud models only)"
             value={draft.ollama.apiKey}

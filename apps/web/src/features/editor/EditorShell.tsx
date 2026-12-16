@@ -7,6 +7,7 @@ import { PreviewPanel } from "./PreviewPanel";
 import { RightSidebar } from "./RightSidebar";
 import { StatusBar } from "./StatusBar";
 import { AssistantPanel } from "./AssistantPanel";
+import { ApiKeysDialog } from "@/features/settings/ApiKeysDialog";
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 import { useProject } from "@/features/project/ProjectProvider";
 import { usePlayback } from "@/features/playback/usePlayback";
@@ -86,6 +87,7 @@ export function EditorShell() {
           <DropOverlay />
           <LoadIssuesBanner />
           <AssistantPanel />
+          <ApiKeysDialog />
         </div>
       </ProjectProvider>
     </MediaImportProvider>

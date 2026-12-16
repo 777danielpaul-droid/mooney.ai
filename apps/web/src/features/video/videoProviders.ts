@@ -1,9 +1,15 @@
 "use client";
 
-import { createMediaStore } from "@mooney/media-engine";
 import type { Id } from "@mooney/types";
-import { useEditorStore } from "@/state/editorStore";
-import type { VideoMode, VideoSettings } from "./videoSettings";
+import { blobForAsset, dataUrl } from "@/features/generate/assets";
+import type {
+  GeneratedMedia,
+  GeneratorContext,
+  GeneratorProvider,
+  GeneratorWeight,
+} from "@/features/generate/contract";
+import { errorText, fail, isLocalUrl, pollUntil } from "@/features/generate/net";
+import type { VideoMode, VideoProviderId, VideoSettings } from "./videoSettings";
 
 /**
  * Video generation providers.
@@ -25,80 +31,12 @@ export interface GenerateVideoInput {
   settings: VideoSettings;
 }
 
-export interface VideoProgress {
-  phase: string;
-  /** 0–100 when the provider reports one. */
-  progress?: number;
-}
-
 const POLLINATIONS_BASE = "https://gen.pollinations.ai";
 const AGNES_BASE = "https://apihub.agnes-ai.com";
 const OPENCODE_BASE = "https://opencode.ai/inference/xai/v1";
 const MAX_WAIT_MS = 15 * 60 * 1000;
 const POLL_INTERVAL_MS = 5_000;
-
-let mediaStore: ReturnType<typeof createMediaStore> | null = null;
-function getMediaStore() {
-  mediaStore ??= createMediaStore();
-  return mediaStore;
-}
-
-function delay(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new DOMException("Aborted", "AbortError"));
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(new DOMException("Aborted", "AbortError"));
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
-async function errorText(response: Response): Promise<string> {
-  try {
-    const data = (await response.json()) as {
-      error?: { message?: string } | string;
-      message?: string;
-      detail?: string;
-    };
-    if (typeof data.error === "string") return data.error;
-    return data.error?.message ?? data.message ?? data.detail ?? "";
-  } catch {
-    return (await response.text().catch(() => "")).slice(0, 300);
-  }
-}
-
-function fail(status: number, detail: string): Error {
-  const suffix = status === 401 || status === 403 ? " Check your API key." : "";
-  return new Error(`Request failed (${status}). ${detail}${suffix}`.trim());
-}
-
-async function blobForAsset(assetId: Id): Promise<{ blob: Blob; name: string }> {
-  const asset = useEditorStore.getState().project.entities.media[assetId];
-  if (!asset) throw new Error("The selected reference is no longer in the media library.");
-  if (asset.source.type !== "indexeddb") {
-    throw new Error("Only media stored in this browser can be used as a video reference.");
-  }
-  const blob = await getMediaStore().get(asset.source.key);
-  if (!blob) throw new Error("The reference media bytes are missing from local storage.");
-  return { blob, name: asset.name };
-}
-
-function dataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Could not read the reference media."));
-    reader.readAsDataURL(blob);
-  });
-}
+const AGNES_POLL_INTERVAL_MS = 2_000;
 
 /** Pollinations media storage turns a local blob into the public URL the API needs. */
 async function uploadReference(blob: Blob, name: string, key: string): Promise<string> {
@@ -117,43 +55,48 @@ async function uploadReference(blob: Blob, name: string, key: string): Promise<s
 }
 
 /** Pollinations' own async-job contract, also used by compatible custom endpoints. */
-async function pollPollinationsJob(
+function pollPollinationsJob(
   base: string,
   jobId: string,
   headers: Record<string, string>,
-  onProgress: (update: VideoProgress) => void,
-  signal?: AbortSignal,
+  { signal, progress }: GeneratorContext,
 ): Promise<Blob> {
-  const deadline = Date.now() + MAX_WAIT_MS;
-  while (Date.now() < deadline) {
-    await delay(POLL_INTERVAL_MS, signal);
-    const response = await fetch(`${base}/v1/jobs/${encodeURIComponent(jobId)}`, {
-      headers,
-      signal,
-    });
-    if (!response.ok) throw fail(response.status, await errorText(response));
-    const job = (await response.json()) as {
-      status?: string;
-      progress?: number;
-      error?: { message?: string } | string;
-    };
-    const progress = typeof job.progress === "number" ? Math.round(job.progress * 100) : undefined;
-    onProgress({ phase: job.status ?? "pending", progress });
-
-    if (job.status === "succeeded") {
-      const result = await fetch(`${base}/v1/jobs/${encodeURIComponent(jobId)}/result`, {
+  return pollUntil({
+    intervalMs: POLL_INTERVAL_MS,
+    maxWaitMs: MAX_WAIT_MS,
+    signal,
+    timeoutMessage: "Video generation took too long. Try a shorter clip or another model.",
+    step: async () => {
+      const response = await fetch(`${base}/v1/jobs/${encodeURIComponent(jobId)}`, {
         headers,
         signal,
       });
-      if (!result.ok) throw fail(result.status, await errorText(result));
-      return result.blob();
-    }
-    if (job.status === "failed") {
-      const detail = typeof job.error === "string" ? job.error : (job.error?.message ?? "");
-      throw new Error(`Video generation failed. ${detail}`.trim());
-    }
-  }
-  throw new Error("Video generation took too long. Try a shorter clip or another model.");
+      if (!response.ok) throw fail(response.status, await errorText(response));
+      const job = (await response.json()) as {
+        status?: string;
+        progress?: number;
+        error?: { message?: string } | string;
+      };
+      progress({
+        phase: job.status ?? "pending",
+        progress: typeof job.progress === "number" ? Math.round(job.progress * 100) : undefined,
+      });
+
+      if (job.status === "succeeded") {
+        const result = await fetch(`${base}/v1/jobs/${encodeURIComponent(jobId)}/result`, {
+          headers,
+          signal,
+        });
+        if (!result.ok) throw fail(result.status, await errorText(result));
+        return result.blob();
+      }
+      if (job.status === "failed") {
+        const detail = typeof job.error === "string" ? job.error : (job.error?.message ?? "");
+        throw new Error(`Video generation failed. ${detail}`.trim());
+      }
+      return undefined;
+    },
+  });
 }
 
 /** GET-based contract shared by Pollinations and compatible custom endpoints. */
@@ -161,10 +104,10 @@ async function generateSimple(
   input: GenerateVideoInput,
   base: string,
   key: string,
-  onProgress: (update: VideoProgress) => void,
-  signal?: AbortSignal,
+  context: GeneratorContext,
 ): Promise<Blob> {
   const { settings } = input;
+  const { signal, progress } = context;
   const config = settings.provider === "custom" ? settings.custom : settings.pollinations;
   const headers: Record<string, string> = { prefer: "respond-async" };
   if (key) headers.authorization = `Bearer ${key}`;
@@ -187,7 +130,7 @@ async function generateSimple(
   if (input.mode !== "text" && input.startFrameId) {
     const { blob, name } = await blobForAsset(input.startFrameId);
     urls.push(await uploadReference(blob, name, uploadKey));
-    onProgress({ phase: "Start frame uploaded" });
+    progress({ phase: "Start frame uploaded" });
   }
   if (input.mode === "image" && input.endFrameId) {
     const { blob, name } = await blobForAsset(input.endFrameId);
@@ -197,7 +140,7 @@ async function generateSimple(
   if (input.mode === "video" && input.sourceVideoId) {
     const { blob, name } = await blobForAsset(input.sourceVideoId);
     referenceVideos.push(await uploadReference(blob, name, uploadKey));
-    onProgress({ phase: "Source video uploaded" });
+    progress({ phase: "Source video uploaded" });
   }
 
   const url = new URL(
@@ -212,7 +155,7 @@ async function generateSimple(
     url.searchParams.set("reference_videos", referenceVideos.join("|"));
   }
 
-  onProgress({ phase: "Generating", progress: 0 });
+  progress({ phase: "Generating", progress: 0 });
   const response = await fetch(url, {
     headers: { ...headers, Accept: "video/mp4" },
     signal,
@@ -227,7 +170,7 @@ async function generateSimple(
     }
     jobId ??= response.headers.get("Location")?.split("/").filter(Boolean).pop() ?? null;
     if (!jobId) throw new Error("The provider started a job but did not return its id.");
-    return pollPollinationsJob(base.replace(/\/+$/, ""), jobId, headers, onProgress, signal);
+    return pollPollinationsJob(base.replace(/\/+$/, ""), jobId, headers, context);
   }
   if (!response.ok) throw fail(response.status, await errorText(response));
   return response.blob();
@@ -238,11 +181,8 @@ async function generateSimple(
  * OpenAI-style asynchronous videos API; reference frames still need public
  * URLs, so the free Pollinations upload endpoint is used for those.
  */
-async function generateAgnes(
-  input: GenerateVideoInput,
-  onProgress: (update: VideoProgress) => void,
-  signal?: AbortSignal,
-): Promise<Blob> {
+async function generateAgnes(input: GenerateVideoInput, context: GeneratorContext): Promise<Blob> {
+  const { signal, progress } = context;
   const { apiKey, model } = input.settings.agnes;
   if (!apiKey.trim()) throw new Error("Add your Agnes API key first.");
   const headers = {
@@ -276,7 +216,7 @@ async function generateAgnes(
       body.last_frame = await uploadReference(blob, name, uploadKey);
     }
     body.mode = "keyframe";
-    onProgress({ phase: "Frames uploaded" });
+    progress({ phase: "Frames uploaded" });
   }
 
   const response = await fetch(`${AGNES_BASE}/v1/videos`, {
@@ -289,48 +229,52 @@ async function generateAgnes(
   const created = (await response.json()) as { video_id?: string; id?: string; task_id?: string };
   const videoId = created.video_id ?? created.id;
   if (!videoId) throw new Error("Agnes did not return a video id.");
-  onProgress({ phase: "Generating", progress: 0 });
+  progress({ phase: "Generating", progress: 0 });
 
-  const deadline = Date.now() + MAX_WAIT_MS;
   const modelName = encodeURIComponent(model.trim() || "agnes-video-2.5-flash");
-  while (Date.now() < deadline) {
-    await delay(2_000, signal);
-    const poll = await fetch(
-      `${AGNES_BASE}/agnesapi?video_id=${encodeURIComponent(videoId)}&model_name=${modelName}`,
-      { headers: { authorization: headers.authorization }, signal },
-    );
-    if (!poll.ok) throw fail(poll.status, await errorText(poll));
-    const job = (await poll.json()) as {
-      status?: string;
-      progress?: number;
-      error?: string | { message?: string };
-      url?: string;
-    };
-    onProgress({
-      phase: job.status ?? "pending",
-      progress: typeof job.progress === "number" ? Math.round(job.progress) : undefined,
-    });
-    if (job.status === "completed" && job.url) {
-      const video = await fetch(job.url, { signal });
-      if (!video.ok) {
-        throw new Error(`The video is ready but the browser cannot download it: ${job.url}`);
+  return pollUntil({
+    intervalMs: AGNES_POLL_INTERVAL_MS,
+    maxWaitMs: MAX_WAIT_MS,
+    signal,
+    timeoutMessage: "Video generation took too long. Try a shorter clip.",
+    step: async () => {
+      const poll = await fetch(
+        `${AGNES_BASE}/agnesapi?video_id=${encodeURIComponent(videoId)}&model_name=${modelName}`,
+        { headers: { authorization: headers.authorization }, signal },
+      );
+      if (!poll.ok) throw fail(poll.status, await errorText(poll));
+      const job = (await poll.json()) as {
+        status?: string;
+        progress?: number;
+        error?: string | { message?: string };
+        url?: string;
+      };
+      progress({
+        phase: job.status ?? "pending",
+        progress: typeof job.progress === "number" ? Math.round(job.progress) : undefined,
+      });
+      if (job.status === "completed" && job.url) {
+        const video = await fetch(job.url, { signal });
+        if (!video.ok) {
+          throw new Error(`The video is ready but the browser cannot download it: ${job.url}`);
+        }
+        return video.blob();
       }
-      return video.blob();
-    }
-    if (job.status === "failed") {
-      const detail = typeof job.error === "string" ? job.error : (job.error?.message ?? "");
-      throw new Error(`Video generation failed. ${detail}`.trim());
-    }
-  }
-  throw new Error("Video generation took too long. Try a shorter clip.");
+      if (job.status === "failed") {
+        const detail = typeof job.error === "string" ? job.error : (job.error?.message ?? "");
+        throw new Error(`Video generation failed. ${detail}`.trim());
+      }
+      return undefined;
+    },
+  });
 }
 
 /** OpenCode Zen proxies xAI's native, asynchronous video API. */
 async function generateOpenCode(
   input: GenerateVideoInput,
-  onProgress: (update: VideoProgress) => void,
-  signal?: AbortSignal,
+  context: GeneratorContext,
 ): Promise<Blob> {
+  const { signal, progress } = context;
   const { apiKey, model, resolution, aspectRatio } = input.settings.opencode;
   if (!apiKey.trim()) throw new Error("Add your OpenCode API key first.");
   const headers = {
@@ -342,7 +286,7 @@ async function generateOpenCode(
   if (input.mode === "image" && input.startFrameId) {
     const { blob } = await blobForAsset(input.startFrameId);
     image = { url: await dataUrl(blob) };
-    onProgress({ phase: "Start frame attached" });
+    progress({ phase: "Start frame attached" });
   }
 
   const response = await fetch(`${OPENCODE_BASE}/videos/generations`, {
@@ -360,69 +304,99 @@ async function generateOpenCode(
   });
   if (!response.ok) throw fail(response.status, await errorText(response));
   const created = (await response.json()) as { request_id?: string };
-  if (!created.request_id) throw new Error("The provider did not return a request id.");
-  onProgress({ phase: "Generating", progress: 0 });
+  const requestId = created.request_id;
+  if (!requestId) throw new Error("The provider did not return a request id.");
+  progress({ phase: "Generating", progress: 0 });
 
-  const deadline = Date.now() + MAX_WAIT_MS;
-  while (Date.now() < deadline) {
-    await delay(POLL_INTERVAL_MS, signal);
-    const poll = await fetch(`${OPENCODE_BASE}/videos/${encodeURIComponent(created.request_id)}`, {
-      headers: { authorization: headers.authorization },
-      signal,
-    });
-    if (!poll.ok) throw fail(poll.status, await errorText(poll));
-    const job = (await poll.json()) as {
-      status?: string;
-      progress?: number;
-      error?: string | { message?: string };
-      video?: { url?: string };
-    };
-    const raw = job.progress;
-    const progress = typeof raw === "number" ? Math.round(raw <= 1 ? raw * 100 : raw) : undefined;
-    onProgress({ phase: job.status ?? "pending", progress });
+  return pollUntil({
+    intervalMs: POLL_INTERVAL_MS,
+    maxWaitMs: MAX_WAIT_MS,
+    signal,
+    timeoutMessage: "Video generation took too long. Try a shorter clip or another model.",
+    step: async () => {
+      const poll = await fetch(`${OPENCODE_BASE}/videos/${encodeURIComponent(requestId)}`, {
+        headers: { authorization: headers.authorization },
+        signal,
+      });
+      if (!poll.ok) throw fail(poll.status, await errorText(poll));
+      const job = (await poll.json()) as {
+        status?: string;
+        progress?: number;
+        error?: string | { message?: string };
+        video?: { url?: string };
+      };
+      const raw = job.progress;
+      progress({
+        phase: job.status ?? "pending",
+        progress: typeof raw === "number" ? Math.round(raw <= 1 ? raw * 100 : raw) : undefined,
+      });
 
-    if (job.status === "done" && job.video?.url) {
-      const video = await fetch(job.video.url, { signal });
-      if (!video.ok) {
-        throw new Error(
-          `The video is ready but this browser cannot download it directly: ${job.video.url}`,
-        );
+      if (job.status === "done" && job.video?.url) {
+        const video = await fetch(job.video.url, { signal });
+        if (!video.ok) {
+          throw new Error(
+            `The video is ready but this browser cannot download it directly: ${job.video.url}`,
+          );
+        }
+        return video.blob();
       }
-      return video.blob();
-    }
-    if (job.status === "failed" || job.status === "expired") {
-      const detail = typeof job.error === "string" ? job.error : (job.error?.message ?? "");
-      throw new Error(`Video generation ${job.status}. ${detail}`.trim());
-    }
-  }
-  throw new Error("Video generation took too long. Try a shorter clip or another model.");
+      if (job.status === "failed" || job.status === "expired") {
+        const detail = typeof job.error === "string" ? job.error : (job.error?.message ?? "");
+        throw new Error(`Video generation ${job.status}. ${detail}`.trim());
+      }
+      return undefined;
+    },
+  });
 }
 
-export function generateVideo(
-  input: GenerateVideoInput,
-  onProgress: (update: VideoProgress) => void,
-  signal?: AbortSignal,
-): Promise<Blob> {
-  switch (input.settings.provider) {
-    case "agnes":
-      return generateAgnes(input, onProgress, signal);
-    case "pollinations":
-      return generateSimple(
-        input,
-        POLLINATIONS_BASE,
-        input.settings.pollinations.apiKey.trim(),
-        onProgress,
-        signal,
-      );
-    case "custom":
-      return generateSimple(
+function define(
+  id: VideoProviderId,
+  options: {
+    weight: (input: GenerateVideoInput) => GeneratorWeight;
+    model: (input: GenerateVideoInput) => string;
+    run: (input: GenerateVideoInput, context: GeneratorContext) => Promise<Blob>;
+  },
+): GeneratorProvider<GenerateVideoInput> {
+  return {
+    id,
+    kind: "video",
+    weight: options.weight,
+    model: options.model,
+    run: async (input, context): Promise<GeneratedMedia> => ({
+      blob: await options.run(input, context),
+      mime: "video/mp4",
+    }),
+  };
+}
+
+/** One provider per entry of `settings.provider`; add a new video backend by adding an entry here. */
+export const videoProviders: Record<VideoProviderId, GeneratorProvider<GenerateVideoInput>> = {
+  agnes: define("agnes", {
+    weight: () => "remote",
+    model: (input) => input.settings.agnes.model.trim(),
+    run: generateAgnes,
+  }),
+  pollinations: define("pollinations", {
+    weight: () => "remote",
+    model: (input) => input.settings.pollinations.model.trim(),
+    run: (input, context) =>
+      generateSimple(input, POLLINATIONS_BASE, input.settings.pollinations.apiKey.trim(), context),
+  }),
+  custom: define("custom", {
+    weight: (input) =>
+      isLocalUrl(input.settings.custom.baseUrl.trim()) ? "local-heavy" : "remote",
+    model: (input) => input.settings.custom.model.trim(),
+    run: (input, context) =>
+      generateSimple(
         input,
         input.settings.custom.baseUrl.trim(),
         input.settings.custom.apiKey.trim(),
-        onProgress,
-        signal,
-      );
-    case "opencode":
-      return generateOpenCode(input, onProgress, signal);
-  }
-}
+        context,
+      ),
+  }),
+  opencode: define("opencode", {
+    weight: () => "remote",
+    model: (input) => input.settings.opencode.model.trim(),
+    run: generateOpenCode,
+  }),
+};

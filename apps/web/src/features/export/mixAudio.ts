@@ -4,6 +4,7 @@ import type { ExportPlan } from "@mooney/export-engine";
 import { resolveAudioTimeline, type ResolvedAudioClip } from "@mooney/render-engine";
 import type { MediaBlobStore } from "@mooney/media-engine";
 import type { ProjectDocument } from "@mooney/types";
+import { withoutCenterVocals } from "@/features/audio/vocalRemoval";
 
 /**
  * Mixes the project's audio clips into a single buffer for the export range.
@@ -47,7 +48,7 @@ export async function mixProjectAudio(
         return; // A file that won't decode is skipped, not fatal to the export.
       }
 
-      scheduleClip(ctx, buffer, clip);
+      scheduleClip(ctx, clip.removeVocals ? withoutCenterVocals(ctx, buffer) : buffer, clip);
       scheduled += 1;
     }),
   );

@@ -243,14 +243,14 @@ export function chooseTickInterval(pixelsPerFrame: number, fps: number): number 
 }
 
 // ---------------------------------------------------------------------------
-// In-clip buttons (mute, detach audio)
+// In-clip menu button
 // ---------------------------------------------------------------------------
 
-/** Side length of a button drawn on a clip, in pixels. */
+/** Side length of the menu button drawn on a clip, in pixels. */
 export const CLIP_BUTTON_SIZE = 16;
-const CLIP_BUTTON_GAP = 3;
 
-export type ClipButtonKind = "export" | "detach" | "mute";
+/** One burger button opens the full action menu for that clip. */
+export type ClipButtonKind = "menu";
 
 /** What a clip's buttons need to know; computed by the canvas, drawn by the renderer. */
 export interface ClipControls {
@@ -271,10 +271,9 @@ export interface ClipButtonRect {
 }
 
 /**
- * Where a clip's buttons sit: right-aligned, vertically centred, just inside the
- * trim handle. Shared by drawing and hit-testing so the two can never disagree.
- * Returns none when the clip is locked or too small to hold them without
- * crowding out its label and trim handles.
+ * Where a clip's menu button sits: right-aligned, vertically centred, just
+ * inside the trim handle. Shared by drawing and hit-testing so the two can never
+ * disagree. Small clips get no button rather than one that hides their label.
  */
 export function clipButtonRects(
   rect: ClipRect,
@@ -282,30 +281,18 @@ export function clipButtonRects(
 ): ClipButtonRect[] {
   if (!controls) return [];
 
-  const kinds: ClipButtonKind[] = [];
-  // Exporting is read-only, so a locked clip keeps its download button.
-  if (controls.canExport) kinds.push("export");
-  if (!rect.clip.locked) {
-    if (controls.canDetach) kinds.push("detach");
-    if (controls.canMute) kinds.push("mute");
-  }
-  if (kinds.length === 0) return [];
-
   const size = CLIP_BUTTON_SIZE;
-  const needed =
-    kinds.length * size + (kinds.length - 1) * CLIP_BUTTON_GAP + TRIM_HANDLE_WIDTH * 2 + 6;
+  const needed = size + TRIM_HANDLE_WIDTH * 2 + 6;
   if (rect.width < needed || rect.height < size + 2) return [];
 
-  const y = Math.round(rect.y + rect.height / 2 - size / 2);
-  let right = rect.x + rect.width - TRIM_HANDLE_WIDTH - 3;
-
-  const buttons: ClipButtonRect[] = [];
-  for (let index = kinds.length - 1; index >= 0; index -= 1) {
-    const x = Math.round(right - size);
-    buttons.unshift({ kind: kinds[index]!, x, y, size });
-    right = x - CLIP_BUTTON_GAP;
-  }
-  return buttons;
+  return [
+    {
+      kind: "menu",
+      x: Math.round(rect.x + rect.width - TRIM_HANDLE_WIDTH - 3 - size),
+      y: Math.round(rect.y + rect.height / 2 - size / 2),
+      size,
+    },
+  ];
 }
 
 export interface ClipButtonHit {

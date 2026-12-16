@@ -109,6 +109,11 @@ export interface RenderTimelineArgs {
    * stays a pure function of its arguments.
    */
   levels: Float32Array | null;
+  /**
+   * Wall-clock milliseconds while playing, used to animate the playhead sparks.
+   * `null` when paused, so sparks never appear on a stationary marker.
+   */
+  sparkTimeMs: number | null;
   theme: TimelineTheme;
 }
 
@@ -130,6 +135,7 @@ export function renderTimeline(args: RenderTimelineArgs): void {
   drawInOutBrackets(args);
   drawMarkers(args);
   drawSnapGuide(args);
+  drawPlayheadSparks(args);
   drawPlayhead(args);
 }
 
@@ -325,24 +331,23 @@ function drawClips(args: RenderTimelineArgs): void {
 }
 
 /**
- * The export, mute and detach-audio buttons on a clip: smoked-glass chips with a
- * line icon, so they read as part of the card and stay legible over any
- * visualizer bar. A muted clip's speaker turns red with a cross, which doubles
- * as the "this clip is silent" indicator.
+ * One burger chip per clip: the single entry point to its volume, mute, fades,
+ * detach, export and edit actions. A muted clip's chip turns red, so silence is
+ * still visible on the timeline without a separate icon.
  */
 function drawClipButtons(
   ctx: CanvasRenderingContext2D,
   buttons: readonly ClipButtonRect[],
   controls: ClipControls | undefined,
 ): void {
+  const muted = controls?.muted === true;
+
   for (const button of buttons) {
     const { x, y, size } = button;
     const cx = x + size / 2;
     const cy = y + size / 2;
-    const muted = button.kind === "mute" && controls?.muted === true;
 
     ctx.save();
-
     ctx.beginPath();
     ctx.roundRect(x, y, size, size, 4);
     ctx.fillStyle = muted ? "rgba(70, 12, 18, 0.72)" : "rgba(8, 8, 18, 0.62)";
@@ -351,67 +356,15 @@ function drawClipButtons(
     ctx.strokeStyle = muted ? "rgba(255, 120, 130, 0.7)" : "rgba(255, 255, 255, 0.3)";
     ctx.stroke();
 
-    const ink = muted ? "hsl(0 90% 78%)" : "rgba(255, 255, 255, 0.95)";
-    ctx.fillStyle = ink;
-    ctx.strokeStyle = ink;
+    ctx.strokeStyle = muted ? "hsl(0 90% 78%)" : "rgba(255, 255, 255, 0.95)";
     ctx.lineWidth = 1.3;
     ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    if (button.kind === "mute") {
-      // Speaker body.
+    for (const row of [-3, 0, 3]) {
       ctx.beginPath();
-      ctx.moveTo(cx - 5, cy - 2);
-      ctx.lineTo(cx - 2.5, cy - 2);
-      ctx.lineTo(cx + 0.5, cy - 4.5);
-      ctx.lineTo(cx + 0.5, cy + 4.5);
-      ctx.lineTo(cx - 2.5, cy + 2);
-      ctx.lineTo(cx - 5, cy + 2);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      if (muted) {
-        ctx.moveTo(cx + 2.5, cy - 2.5);
-        ctx.lineTo(cx + 6.5, cy + 2.5);
-        ctx.moveTo(cx + 6.5, cy - 2.5);
-        ctx.lineTo(cx + 2.5, cy + 2.5);
-      } else {
-        ctx.arc(cx + 0.5, cy, 3, -0.9, 0.9);
-        ctx.moveTo(cx + 0.5 + 5.2 * Math.cos(-0.9), cy + 5.2 * Math.sin(-0.9));
-        ctx.arc(cx + 0.5, cy, 5.2, -0.9, 0.9);
-      }
-      ctx.stroke();
-    } else if (button.kind === "detach") {
-      // Detach: the picture (a frame outline) above its sound (waveform bars),
-      // with a gap between them to say "these are now two things".
-      ctx.beginPath();
-      ctx.roundRect(cx - 5, cy - 5.5, 10, 4, 1);
-      ctx.stroke();
-
-      const bars = [2.5, 5, 3.5, 4.5];
-      bars.forEach((barHeight, index) => {
-        const bx = cx - 4.5 + index * 3;
-        ctx.beginPath();
-        ctx.moveTo(bx, cy + 3.5 - barHeight / 2);
-        ctx.lineTo(bx, cy + 3.5 + barHeight / 2);
-        ctx.stroke();
-      });
-    } else {
-      // Download: an arrow into a tray, matching the download icon elsewhere.
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 5);
-      ctx.lineTo(cx, cy + 2);
-      ctx.moveTo(cx - 3.5, cy - 1.5);
-      ctx.lineTo(cx, cy + 2);
-      ctx.lineTo(cx + 3.5, cy - 1.5);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx - 5, cy + 5);
-      ctx.lineTo(cx + 5, cy + 5);
+      ctx.moveTo(cx - 4, cy + row);
+      ctx.lineTo(cx + 4, cy + row);
       ctx.stroke();
     }
-
     ctx.restore();
   }
 }
@@ -683,6 +636,60 @@ function drawVisualizer({ ctx, viewport, levels }: RenderTimelineArgs): void {
   ctx.shadowBlur = levels ? 10 : 0;
   ctx.fill();
   ctx.restore();
+}
+
+/**
+ * Small lightning sparks that dance around the playhead while it runs over an
+ * audible clip.
+ *
+ * They are clipped to the clip rect and kept within a few pixels of the marker,
+ * so they read as "this element is playing" rather than as a global effect.
+ * Muted clips, muted/hidden tracks and hidden clips stay quiet.
+ */
+function drawPlayheadSparks(args: RenderTimelineArgs): void {
+  const { ctx, viewport, clipRects, layouts, clipControls, playhead, sparkTimeMs, theme } = args;
+  if (sparkTimeMs === null) return;
+
+  const x = frameToX(playhead, viewport);
+  if (x < -12 || x > viewport.width + 12) return;
+  const time = sparkTimeMs / 1000;
+
+  for (const rect of clipRects) {
+    const { clip } = rect;
+    if (clip.hidden) continue;
+    if (clipControls.get(clip.id)?.muted) continue;
+    const layout = layouts.find((candidate) => candidate.track.id === clip.trackId);
+    if (!layout || layout.track.hidden || layout.track.muted) continue;
+    if (playhead < clip.startFrame || playhead >= clip.startFrame + clip.durationFrames) continue;
+
+    const centerY = rect.y + rect.height / 2;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(rect.x, rect.y, rect.width, rect.height);
+    ctx.clip();
+
+    for (let index = 0; index < 7; index += 1) {
+      // Golden-angle spacing keeps the sparks evenly scattered around the line.
+      const angle = time * 5 + index * 2.399963;
+      const pulse = (Math.sin(time * 9 + index * 1.7) + 1) / 2;
+      const radius = 3 + pulse * 6;
+      const dx = Math.cos(angle) * radius;
+      const dy = Math.sin(angle) * radius * 0.65;
+      const size = 1 + pulse * 1.6;
+
+      ctx.globalAlpha = 0.4 + pulse * 0.55;
+      ctx.strokeStyle = index % 3 === 0 ? theme.clipText : theme.playhead;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + dx * 0.35, centerY + dy * 0.35);
+      ctx.lineTo(x + dx * 0.8 - size, centerY + dy * 0.8);
+      ctx.lineTo(x + dx, centerY + dy);
+      ctx.lineTo(x + dx + size, centerY + dy - size * 0.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 
 /**

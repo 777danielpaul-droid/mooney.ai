@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { Clip, EffectInstance } from "@mooney/types";
 import { staticValue, SCHEMA_VERSION } from "@mooney/types";
-import { createClip, createProject, createTrack } from "../factories";
+import {
+  createAppearance,
+  createClip,
+  createColorGrade,
+  createProject,
+  createTrack,
+  createTransform,
+  hasClipStyleEdits,
+  resetClipToDefault,
+} from "../factories";
 import { createId } from "../id";
 import { ASPECT_RATIOS, aspectForResolution, resolutionForAspect } from "../aspect";
 
@@ -115,6 +125,95 @@ describe("createClip", () => {
     });
 
     expect(clip.grade).toBeNull();
+  });
+});
+
+describe("resetClipToDefault", () => {
+  const imageClip = () =>
+    createClip({
+      id: "clip-1",
+      name: "My shot",
+      trackId: "track-1",
+      startFrame: 12,
+      durationFrames: 48,
+      content: { kind: "image", mediaId: "m1" },
+    });
+
+  const effect: EffectInstance = {
+    id: "fx-1",
+    effectId: "core.blur.gaussian",
+    enabled: true,
+    params: { radius: staticValue(8) },
+  };
+
+  const editedClip = (): Clip => ({
+    ...imageClip(),
+    transform: { ...createTransform(), rotation: staticValue(45) },
+    appearance: { ...createAppearance(), opacity: staticValue(0.4) },
+    masks: [
+      {
+        id: "mask-1",
+        name: "Mask",
+        enabled: true,
+        shape: {
+          kind: "ellipse",
+          center: staticValue({ x: 0, y: 0 }),
+          radii: staticValue({ x: 100, y: 100 }),
+          rotation: staticValue(0),
+        },
+        mode: "add",
+        feather: staticValue(0),
+        expand: staticValue(0),
+        opacity: staticValue(1),
+        inverted: false,
+      },
+    ],
+    effects: [effect],
+    grade: { ...createColorGrade(), enabled: true },
+    transitionIn: { kind: "crossfade", durationFrames: 8 },
+    removeVocals: true,
+  });
+
+  it("clears every visual modification while keeping identity, content and timing", () => {
+    const clip = editedClip();
+    const reset = resetClipToDefault(clip);
+
+    expect(reset.id).toBe(clip.id);
+    expect(reset.name).toBe(clip.name);
+    expect(reset.trackId).toBe(clip.trackId);
+    expect(reset.startFrame).toBe(clip.startFrame);
+    expect(reset.durationFrames).toBe(clip.durationFrames);
+    expect(reset.content).toBe(clip.content);
+
+    expect(reset.transform).toEqual(createTransform());
+    expect(reset.appearance).toEqual(createAppearance());
+    expect(reset.masks).toEqual([]);
+    expect(reset.effects).toEqual([]);
+    expect(reset.grade).toBeNull();
+    expect(reset.transitionIn).toBeNull();
+    expect(reset.removeVocals).toBe(false);
+  });
+
+  it("keeps the import fit scale as the clip's default", () => {
+    const scale = { x: 1080, y: 1080 };
+    const imported = {
+      ...imageClip(),
+      transform: { ...createTransform(), scale: staticValue(scale) },
+    };
+
+    expect(hasClipStyleEdits(imported, { scale })).toBe(false);
+    expect(hasClipStyleEdits(imported)).toBe(true);
+    expect(resetClipToDefault(imported, { scale }).transform.scale).toEqual(staticValue(scale));
+  });
+
+  it("detects edits on resettable fields but ignores identity and content changes", () => {
+    const fresh = imageClip();
+    expect(hasClipStyleEdits(fresh)).toBe(false);
+    expect(hasClipStyleEdits({ ...fresh, name: "Renamed" })).toBe(false);
+
+    expect(hasClipStyleEdits(editedClip())).toBe(true);
+    expect(hasClipStyleEdits({ ...fresh, effects: [effect] })).toBe(true);
+    expect(hasClipStyleEdits({ ...fresh, removeVocals: true })).toBe(true);
   });
 });
 

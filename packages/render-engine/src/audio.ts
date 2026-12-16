@@ -23,6 +23,7 @@ interface ClipAudio {
   muted: boolean;
   fadeInFrames: number;
   fadeOutFrames: number;
+  removeVocals: boolean;
 }
 
 /** The audio source of a clip, or null for clips that carry no audio. */
@@ -37,6 +38,7 @@ function clipAudioOf(clip: Clip): ClipAudio | null {
       muted: c.muted,
       fadeInFrames: c.fadeInFrames,
       fadeOutFrames: c.fadeOutFrames,
+      removeVocals: clip.removeVocals === true,
     };
   }
   if (clip.content.kind === "video") {
@@ -50,6 +52,7 @@ function clipAudioOf(clip: Clip): ClipAudio | null {
       muted: c.muted,
       fadeInFrames: 0,
       fadeOutFrames: 0,
+      removeVocals: clip.removeVocals === true,
     };
   }
   return null;
@@ -71,6 +74,8 @@ export interface ResolvedAudioClip {
   gain: number;
   fadeInSeconds: number;
   fadeOutSeconds: number;
+  /** Apply centre-vocal cancellation before gain staging. */
+  removeVocals: boolean;
 }
 
 /**
@@ -135,6 +140,7 @@ export function resolveAudioTimeline(
       gain: evaluate(audio.volume, from) * track.volume,
       fadeInSeconds: audio.fadeInFrames / fps,
       fadeOutSeconds: audio.fadeOutFrames / fps,
+      removeVocals: audio.removeVocals,
     });
   }
 

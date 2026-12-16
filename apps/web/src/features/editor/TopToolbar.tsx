@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, FolderOpen, Import, Keyboard, Redo2, Save, Undo2 } from "lucide-react";
+import { Download, FolderOpen, Import, Keyboard, KeyRound, Redo2, Save, Undo2 } from "lucide-react";
 import { Button, IconButton } from "@mooney/ui";
 import { ASPECT_RATIOS, resolutionForAspect } from "@mooney/utils";
 import { useEditorStore } from "@/state/editorStore";
@@ -10,6 +10,7 @@ import { useProject } from "@/features/project/ProjectProvider";
 import { ExportDialog } from "@/features/export/ExportDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { AssistantToolbarControls } from "./AssistantToolbarControls";
+import { useApiKeysStore } from "@/features/settings/apiKeysStore";
 
 export function TopToolbar() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -95,6 +96,14 @@ export function TopToolbar() {
       </div>
 
       <HelpButton />
+
+      <IconButton
+        size="sm"
+        label="API keys"
+        onClick={() => useApiKeysStore.getState().setOpen(true)}
+      >
+        <KeyRound size={14} />
+      </IconButton>
 
       <IconButton
         size="sm"
