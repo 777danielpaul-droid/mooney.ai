@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, FolderOpen, Import, Keyboard, KeyRound, Redo2, Save, Undo2 } from "lucide-react";
+import { Download, FolderOpen, Import, Keyboard, KeyRound, Package, Redo2, Save, Undo2 } from "lucide-react";
 import { Button, IconButton } from "@mooney/ui";
 import { ASPECT_RATIOS, resolutionForAspect } from "@mooney/utils";
 import { useEditorStore } from "@/state/editorStore";
@@ -16,7 +16,7 @@ export function TopToolbar() {
   const inputRef = useRef<HTMLInputElement>(null);
   const projectInputRef = useRef<HTMLInputElement>(null);
   const { importFromFiles, isImporting } = useMediaImportContext();
-  const { downloadProject, openProjectFile } = useProject();
+  const { downloadProject, downloadBundle, openProjectFile } = useProject();
   const projectName = useEditorStore((state) => state.project.name);
   const resolution = useEditorStore((state) => state.project.settings.resolution);
   const fps = useEditorStore((state) => state.project.settings.frameRate);
@@ -115,7 +115,7 @@ export function TopToolbar() {
       <input
         ref={projectInputRef}
         type="file"
-        accept=".mooney,.cutaway,application/json"
+        accept=".mooney,.cutaway,.mooneypack,application/json"
         className="hidden"
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -125,6 +125,13 @@ export function TopToolbar() {
       />
       <IconButton size="sm" label="Save project to a file" onClick={downloadProject}>
         <Save size={14} />
+      </IconButton>
+      <IconButton
+        size="sm"
+        label="Projekt mit Medien exportieren (.mooneypack) – zum Übertragen in einen anderen Browser"
+        onClick={() => void downloadBundle()}
+      >
+        <Package size={14} />
       </IconButton>
 
       <div className="bg-border-subtle mx-1 h-5 w-px" />

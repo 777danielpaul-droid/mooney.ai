@@ -11,6 +11,7 @@ import {
 import type { ProjectDocument } from "@mooney/types";
 import { useMediaImportContext } from "@/features/media/MediaImportProvider";
 import { useEditorStore } from "@/state/editorStore";
+import { BUNDLE_EXTENSION, createBundle, isBundleFile, readBundle } from "./projectBundle";
 import {
   isStorageAvailable,
   listProjects,
@@ -40,6 +41,8 @@ export interface ProjectPersistence {
   dismissIssues: () => void;
   saveNow: () => Promise<void>;
   downloadProject: () => void;
+  /** Project plus all its footage in one file, for moving between browsers or origins. */
+  downloadBundle: () => Promise<void>;
   openProjectFile: (file: File) => Promise<void>;
 }
 
@@ -162,7 +165,22 @@ export function useProjectPersistence(): ProjectPersistence {
 
   const openProjectFile = useCallback(
     async (file: File) => {
-      const text = await file.text();
+      let text: string;
+      let restoredMedia = 0;
+
+      try {
+        if (await isBundleFile(file)) {
+          const bundle = await readBundle(file, store());
+          text = bundle.projectText;
+          restoredMedia = bundle.restored;
+        } else {
+          text = await file.text();
+        }
+      } catch (error) {
+        setLoadIssues([error instanceof Error ? error.message : "Datei konnte nicht gelesen werden."]);
+        return;
+      }
+
       const result = parseProjectFile(text);
 
       if (!result.ok) {
@@ -176,6 +194,9 @@ export function useProjectPersistence(): ProjectPersistence {
         ...result.migrations.map((entry) => `Migrated: ${entry}`),
         ...result.issues.map((issue) => issue.message),
       ];
+      if (restoredMedia > 0) {
+        messages.unshift(`Projekt geladen, ${restoredMedia} Mediendateien übernommen.`);
+      }
       if (result.fromFuture) {
         messages.unshift(
           "This project was saved by a newer version of Mooney AI Studios; some data may be lost on save.",
@@ -183,8 +204,38 @@ export function useProjectPersistence(): ProjectPersistence {
       }
       setLoadIssues(messages);
     },
-    [replaceProject],
+    [replaceProject, store],
   );
+
+  const downloadBundle = useCallback(async () => {
+    const current = useEditorStore.getState().project;
+
+    try {
+      const { blob, missing } = await createBundle(current, store());
+      const url = URL.createObjectURL(blob);
+
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = projectFileName(current.name).replace(
+        /\.[^.]+$/,
+        `.${BUNDLE_EXTENSION}`,
+      );
+      anchor.click();
+
+      // Revoked late: revoking right after click() can cancel a large download.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+
+      if (missing > 0) {
+        setLoadIssues([
+          `${missing} Mediendateien fehlten im lokalen Speicher und sind nicht im Bundle enthalten.`,
+        ]);
+      }
+    } catch (error) {
+      setLoadIssues([
+        error instanceof Error ? error.message : "Bundle konnte nicht erstellt werden.",
+      ]);
+    }
+  }, [store]);
 
   return {
     saveState,
@@ -193,6 +244,7 @@ export function useProjectPersistence(): ProjectPersistence {
     dismissIssues: () => setLoadIssues([]),
     saveNow,
     downloadProject,
+    downloadBundle,
     openProjectFile,
   };
 }
