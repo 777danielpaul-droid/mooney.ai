@@ -2,6 +2,15 @@
 
 import { ASPECT_RATIOS, resolutionForAspect } from "@mooney/utils";
 import { useEditorStore } from "@/state/editorStore";
+import {
+  isActive,
+  useGenerationStore,
+  type GenerationJob,
+} from "@/features/generate/generationStore";
+import { maxNewSeconds, planContinuation } from "@/features/music/continuation";
+import type { MusicMode } from "@/features/music/musicSettings";
+import { useMusicStore } from "@/features/music/musicStore";
+import { useVideoStore } from "@/features/video/videoStore";
 import type { PuterToolSpec } from "./assistantPuter";
 
 /**
@@ -14,8 +23,22 @@ import type { PuterToolSpec } from "./assistantPuter";
  */
 
 const MAX_CLIPS_IN_SNAPSHOT = 60;
+const MAX_JOBS_IN_SNAPSHOT = 5;
+const MUSIC_MODES: readonly MusicMode[] = ["song", "beat", "sfx"];
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
+
+function describeJob(job: GenerationJob) {
+  return {
+    id: job.id,
+    kind: job.kind,
+    status: job.status,
+    phase: job.phase,
+    ...(job.progress !== null ? { progress_percent: job.progress } : {}),
+    prompt: job.prompt.slice(0, 80),
+    ...(job.status === "failed" && job.error ? { error: job.error.slice(0, 200) } : {}),
+  };
+}
 
 /** A compact, JSON-safe snapshot of the project and the editor's view state. */
 export function describeProject() {
@@ -54,6 +77,8 @@ export function describeProject() {
         })),
     }));
 
+  const jobs = useGenerationStore.getState().jobs.slice(0, MAX_JOBS_IN_SNAPSHOT);
+
   return {
     project_name: project.name,
     resolution: project.settings.resolution,
@@ -71,6 +96,7 @@ export function describeProject() {
     media_assets: Object.keys(project.entities.media).length,
     caption_tracks: Object.keys(project.entities.captionTracks).length,
     clip_count: allClips.length,
+    ...(jobs.length > 0 ? { generation_jobs: jobs.map(describeJob) } : {}),
     tracks,
   };
 }
@@ -99,6 +125,10 @@ function secondsToFrame(seconds: number): number {
   const fps = useEditorStore.getState().project.settings.frameRate;
   return Math.max(0, Math.round(seconds * fps));
 }
+
+/** Same rule as the panels: one queued or running job per kind at a time. */
+const busyWith = (kind: GenerationJob["kind"]) =>
+  useGenerationStore.getState().jobs.some((job) => job.kind === kind && isActive(job));
 
 function execute(name: string, args: Args): Record<string, unknown> {
   const store = useEditorStore.getState();
@@ -320,6 +350,95 @@ function execute(name: string, args: Args): Record<string, unknown> {
       return { ok: true };
     }
 
+    case "generate_music": {
+      const prompt = asString(args.prompt);
+      if (!prompt) return fail('"prompt" is required.');
+      const mode = asString(args.mode) ?? "beat";
+      if (!MUSIC_MODES.includes(mode as MusicMode))
+        return fail('mode must be "song", "beat" or "sfx".');
+      if (busyWith("music")) {
+        return fail("A music generation is already queued or running. Wait until it has finished.");
+      }
+
+      // The panel loads the saved settings when it opens; the assistant may run before that.
+      useMusicStore.getState().initSettings();
+      const music = useMusicStore.getState();
+      if (!music.settings.baseUrl.trim()) {
+        return fail("No music endpoint is set. Ask the user to enter one in the AI Music panel.");
+      }
+
+      let duration = Math.max(
+        1,
+        Math.round(
+          asNumber(args.duration_seconds) ??
+            (Number(music.settings.duration) || (mode === "sfx" ? 3 : 15)),
+        ),
+      );
+      let continuation;
+      const continueClipId = asString(args.continue_clip_id);
+      if (continueClipId) {
+        const planned = planContinuation(
+          project.entities.clips[continueClipId],
+          project.settings.frameRate,
+        );
+        if ("reason" in planned) return fail(planned.reason);
+        continuation = planned.plan;
+        duration = Math.min(duration, maxNewSeconds(planned.plan.source));
+      }
+
+      const jobId = music.generate({
+        prompt,
+        mode: mode as MusicMode,
+        lyrics: asString(args.lyrics) ?? "",
+        style: asString(args.style) ?? music.settings.style,
+        duration,
+        continuation,
+      });
+      return {
+        ok: true,
+        job_id: jobId,
+        queued: true,
+        duration_seconds: duration,
+        will_be_placed: continuation ? "right behind the continued clip" : "at the playhead",
+        note: "Generation runs in the background. See generation_jobs in the project state for progress or errors.",
+      };
+    }
+
+    case "generate_video": {
+      const prompt = asString(args.prompt);
+      if (!prompt) return fail('"prompt" is required.');
+      if (busyWith("video")) {
+        return fail("A video generation is already queued or running. Wait until it has finished.");
+      }
+
+      useVideoStore.getState().initSettings();
+      const video = useVideoStore.getState();
+      const { provider } = video.settings;
+      const config = video.settings[provider];
+      const duration = Math.max(
+        1,
+        Math.round(asNumber(args.duration_seconds) ?? (Number(config.duration) || 6)),
+      );
+
+      const jobId = video.generate({
+        prompt,
+        mode: "text",
+        duration,
+        aspectRatio: asString(args.aspect_ratio) ?? config.aspectRatio,
+        resolution: config.resolution,
+      });
+      return {
+        ok: true,
+        job_id: jobId,
+        queued: true,
+        provider,
+        model: config.model,
+        duration_seconds: duration,
+        will_be_placed: "at the playhead",
+        note: "Generation runs in the background. See generation_jobs in the project state for progress or errors.",
+      };
+    }
+
     default:
       return fail(`Unknown tool "${name}".`);
   }
@@ -447,6 +566,33 @@ export const TOOL_SPECS: PuterToolSpec[] = [
     "Zoom the timeline in or out.",
     { direction: { type: "string", enum: ["in", "out"] } },
     ["direction"],
+  ),
+  tool(
+    "generate_music",
+    "Start generating music, a beat or a sound effect with the user's configured AI Music endpoint. It runs in the background; the result is added to the timeline by itself, at the playhead or, with continue_clip_id, right behind that clip. Only call this when the user asked for new music or a continuation, and never repeat it on your own. Progress and errors appear under generation_jobs in the project state.",
+    {
+      prompt: { type: "string", description: "What the music should sound like." },
+      mode: { type: "string", enum: ["song", "beat", "sfx"], description: 'Defaults to "beat".' },
+      style: { type: "string", description: "Genre or style (optional)." },
+      lyrics: { type: "string", description: 'Lyrics, only for mode "song" (optional).' },
+      duration_seconds: { type: "number", description: "Length of the new audio (optional)." },
+      continue_clip_id: {
+        type: "string",
+        description:
+          "Id of an audio clip to continue (optional). Its last ~10 s are used as context and the new audio is placed right behind it.",
+      },
+    },
+    ["prompt"],
+  ),
+  tool(
+    "generate_video",
+    "Start generating a short video clip from a text prompt with the user's configured AI Video provider. It runs in the background; the clip is added at the playhead when it is done. Some providers bill per second, so only call this when the user asked for a video, never repeat it on your own, and mention the provider in your reply. Progress and errors appear under generation_jobs in the project state.",
+    {
+      prompt: { type: "string", description: "What the video should show." },
+      duration_seconds: { type: "number", description: "Length in seconds (optional)." },
+      aspect_ratio: { type: "string", description: 'For example "16:9" or "9:16" (optional).' },
+    },
+    ["prompt"],
   ),
   tool("undo", "Undo the last edit."),
   tool("redo", "Redo the last undone edit."),

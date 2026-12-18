@@ -44,7 +44,7 @@ export function TimelinePanel() {
   const hasRange = inPoint !== null || outPoint !== null;
 
   return (
-    <Panel bare className="border-border-subtle scrollbar-purple border-t">
+    <Panel bare className="border-border-subtle scrollbar-slim border-t">
       <div className="flex h-full flex-col">
         <div className="border-border-subtle flex h-9 shrink-0 items-center gap-1 border-b px-2">
           <span className="tabular text-text-primary text-sm">{formatTimecode(playhead, fps)}</span>

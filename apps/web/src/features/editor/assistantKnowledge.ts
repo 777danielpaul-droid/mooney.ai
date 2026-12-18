@@ -62,7 +62,10 @@ into a clip (crossfade or dip-through-black).
 
 AI Music: generates songs (with optional lyrics), instrumental beats and sound
 effects from a prompt through a user-configured local/custom endpoint; results
-are stored locally as audio clips at the playhead.
+are stored locally as audio clips at the playhead. It can also continue an audio
+clip: the last ~10 s of the selected clip go to the model as context and the new
+audio is placed right behind that clip on the same track (Generic JSON endpoints,
+such as the bundled local MusicGen server). Local generations run one at a time.
 
 Masks, Color grading and Effects: separate inspector tabs. Effects are a registry
 of parameterized effects with auto-built controls.
@@ -87,7 +90,15 @@ You can: read the project state, play/pause, move the playhead, split, duplicate
 move, select and delete clips, mute or unmute clips, detach a video's sound onto its
 own audio track, set the export range, change the aspect ratio, add tracks,
 lock/hide/mute tracks, toggle snapping, zoom the timeline, undo/redo and rename the
-project. You cannot yet change effects, color, masks, keyframes or captions, run
+project. You can also start an AI music generation (including continuing an audio
+clip) and a text-to-video generation. These run in the background, then the clip
+appears on the timeline by itself; you cannot hear or see the result. Only generate
+when the user asked for it, never retry or regenerate on your own, and say which
+provider is used for video because Pollinations and OpenCode Zen bill per second.
+Only one music and one video job can run at a time; progress and errors show up
+as generation_jobs in the project state. Video from a start frame or source video
+is only available in the AI Video panel.
+You cannot yet change effects, color, masks, keyframes or captions, run
 exports, or import media for the user; for those, tell the user which panel to use.
 `.trim();
 

@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { useGenerationStore } from "@/features/generate/generationStore";
+import type { ContinuationPlan } from "./continuation";
 import { musicProvider, type GenerateMusicInput } from "./musicProviders";
 import {
   DEFAULT_MUSIC_SETTINGS,
@@ -10,7 +11,10 @@ import {
   type MusicSettings,
 } from "./musicSettings";
 
-export type GenerateMusicRequest = Omit<GenerateMusicInput, "settings">;
+export type GenerateMusicRequest = Omit<GenerateMusicInput, "settings" | "continuation"> & {
+  /** Continue an existing clip instead of starting fresh; the result lands right behind it. */
+  continuation?: ContinuationPlan;
+};
 
 /** Music settings only. Jobs, queueing and timeline placement live in the shared generation store. */
 interface MusicState {
@@ -31,12 +35,14 @@ export const useMusicStore = create<MusicState>()((set, get) => ({
     set({ settings });
   },
 
-  generate: (request) =>
-    useGenerationStore
-      .getState()
-      .submit(
-        musicProvider,
-        { ...request, settings: get().settings },
-        { prompt: request.prompt, tag: request.mode },
-      ),
+  generate: ({ continuation, ...request }) =>
+    useGenerationStore.getState().submit(
+      musicProvider,
+      { ...request, continuation: continuation?.source, settings: get().settings },
+      {
+        prompt: request.prompt,
+        tag: continuation ? "continue" : request.mode,
+        placement: continuation?.placement,
+      },
+    ),
 }));

@@ -142,7 +142,8 @@ export interface EditorState {
    * Appends a clip for the asset to the end of a compatible track, or places it
    * at `startFrame` (ripple-shifting later clips on that track).
    */
-  addClipFromAsset: (assetId: Id, startFrame?: Frame) => void;
+  /** `trackId` picks the track when it is unlocked and of the right kind; otherwise the first fitting track is used. */
+  addClipFromAsset: (assetId: Id, startFrame?: Frame, trackId?: Id) => void;
   /**
    * Places a generated stem at the source clip's position on a free audio track
    * and mutes the source, so the separation is audible immediately.
@@ -951,7 +952,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       };
     }),
 
-  addClipFromAsset: (assetId, atFrame) =>
+  addClipFromAsset: (assetId, atFrame, preferredTrackId) =>
     set((state) => {
       const asset = state.project.entities.media[assetId];
       if (!asset) return state;
@@ -963,11 +964,11 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       // Prefer an existing unlocked track of the right kind; create one only if
       // there is none, so repeated imports stack up rather than sprawling into
       // a new track per file.
-      let target = trackOrder
-        .map((id) => tracks[id])
-        .find(
-          (track): track is Track => Boolean(track) && track.kind === wantedKind && !track.locked,
-        );
+      const fits = (track: Track | undefined): track is Track =>
+        Boolean(track) && track!.kind === wantedKind && !track!.locked;
+      let target: Track | undefined = fits(tracks[preferredTrackId ?? ""])
+        ? tracks[preferredTrackId ?? ""]
+        : trackOrder.map((id) => tracks[id]).find(fits);
 
       if (!target) {
         target = createTrack({ kind: wantedKind, index: trackOrder.length });

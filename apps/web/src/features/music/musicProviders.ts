@@ -6,6 +6,8 @@ import type {
   GeneratorProvider,
 } from "@/features/generate/contract";
 import { errorText, isLocalUrl, pollUntil } from "@/features/generate/net";
+import type { ContinuationSource } from "./continuation";
+import { contextAudio } from "./contextAudio";
 import type { MusicMode, MusicSettings } from "./musicSettings";
 
 /**
@@ -20,6 +22,8 @@ export interface GenerateMusicInput {
   lyrics: string;
   duration: number;
   style: string;
+  /** Continue an existing clip: its tail is sent as audio context. */
+  continuation?: ContinuationSource;
   settings: MusicSettings;
 }
 
@@ -120,6 +124,10 @@ async function run(input: GenerateMusicInput, context: GeneratorContext): Promis
   const base = settings.baseUrl.trim().replace(/\/+$/, "");
   if (!base) throw new Error("Set your local/ custom endpoint URL first.");
 
+  if (input.continuation && settings.format !== "generic") {
+    throw new Error("Continuing a clip needs the Generic JSON format.");
+  }
+
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (settings.apiKey.trim()) headers.authorization = `Bearer ${settings.apiKey.trim()}`;
 
@@ -141,6 +149,10 @@ async function run(input: GenerateMusicInput, context: GeneratorContext): Promis
       seconds: input.duration,
       ...(input.mode === "song" && input.lyrics.trim() ? { lyrics: input.lyrics.trim() } : {}),
     };
+    if (input.continuation) {
+      context.progress({ phase: "Preparing context audio" });
+      Object.assign(body, await contextAudio(input.continuation));
+    }
   }
 
   context.progress({ phase: "Generating" });

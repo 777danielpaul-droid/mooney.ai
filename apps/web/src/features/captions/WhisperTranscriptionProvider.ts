@@ -2,6 +2,7 @@
 
 import type { CaptionWord } from "@mooney/types";
 import { wordsFromTimestamps, type TimestampedWord } from "@mooney/caption-engine";
+import { decodeToMonoPcm } from "@/features/audio/decodeMono";
 import type {
   TranscriptionProvider,
   TranscriptionRequest,
@@ -75,7 +76,7 @@ export class WhisperTranscriptionProvider implements TranscriptionProvider {
   }
 
   async transcribe(request: TranscriptionRequest): Promise<TranscriptionResult> {
-    const audio = await decodeToMonoPcm(request.media);
+    const audio = await decodeToMonoPcm(request.media, SAMPLE_RATE);
 
     const chunks = await this.runWorker(audio, request);
 
@@ -145,43 +146,4 @@ export class WhisperTranscriptionProvider implements TranscriptionProvider {
       );
     });
   }
-}
-
-/**
- * Decodes any media blob to a single 16 kHz mono Float32 PCM track.
- *
- * Whisper takes exactly this shape, so we do the resample-and-downmix here with
- * an `OfflineAudioContext` rather than pushing raw container bytes at the model.
- * A video file's audio track decodes the same way as an audio file's.
- */
-async function decodeToMonoPcm(media: Blob): Promise<Float32Array> {
-  const AudioCtor =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-
-  const arrayBuffer = await media.arrayBuffer();
-
-  // Decode at the source rate first (decodeAudioData won't resample), then
-  // render through an offline context fixed at Whisper's rate to downsample.
-  const decodeCtx = new AudioCtor();
-  let decoded: AudioBuffer;
-  try {
-    decoded = await decodeCtx.decodeAudioData(arrayBuffer);
-  } finally {
-    void decodeCtx.close();
-  }
-
-  const offline = new OfflineAudioContext(
-    1,
-    Math.ceil(decoded.duration * SAMPLE_RATE),
-    SAMPLE_RATE,
-  );
-  const source = offline.createBufferSource();
-  source.buffer = decoded;
-  source.connect(offline.destination);
-  source.start();
-  const rendered = await offline.startRendering();
-
-  // One channel, already at 16 kHz — copy out so the buffer is transferable.
-  return rendered.getChannelData(0).slice();
 }

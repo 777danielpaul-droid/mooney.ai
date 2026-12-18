@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { importFiles } from "@mooney/media-engine";
+import type { Id } from "@mooney/types";
 import { createId } from "@mooney/utils";
 import { useEditorStore } from "@/state/editorStore";
 import { getMediaStore } from "./assets";
@@ -35,9 +36,16 @@ export function isActive(job: GenerationJob): boolean {
   return job.status === "queued" || job.status === "running";
 }
 
+/** Where the finished clip goes. Defaults to the playhead on the first fitting track. */
+export interface Placement {
+  frame: number;
+  trackId?: Id;
+}
+
 interface SubmitMeta {
   prompt: string;
   tag?: string;
+  placement?: Placement;
 }
 
 interface GenerationState {
@@ -68,7 +76,7 @@ function fileName(job: GenerationJob, mime: string): string {
   return `${slug || job.tag?.toLowerCase() || job.kind}.${extensionFor(mime)}`;
 }
 
-async function importAndPlace(job: GenerationJob, media: GeneratedMedia, frame: number) {
+async function importAndPlace(job: GenerationJob, media: GeneratedMedia, placement: Placement) {
   const result = await importFiles(
     [new File([media.blob], fileName(job, media.mime), { type: media.mime })],
     {
@@ -83,7 +91,7 @@ async function importAndPlace(job: GenerationJob, media: GeneratedMedia, frame: 
   const editor = useEditorStore.getState();
   editor.addMediaAssets([asset]);
   // Pushes anything later on that track to the right.
-  editor.addClipFromAsset(asset.id, frame);
+  editor.addClipFromAsset(asset.id, placement.frame, placement.trackId);
   return asset.id;
 }
 
@@ -110,7 +118,9 @@ export const useGenerationStore = create<GenerationState>()((set) => {
         createdAt: Date.now(),
       };
       // Where the user was when they pressed Generate, not where the playhead is when a queued job ends.
-      const frame = Math.round(useEditorStore.getState().playhead);
+      const placement: Placement = meta.placement ?? {
+        frame: Math.round(useEditorStore.getState().playhead),
+      };
       const controller = new AbortController();
       controllers.set(job.id, controller);
       set((state) => ({ jobs: [job, ...state.jobs].slice(0, MAX_JOBS) }));
@@ -132,7 +142,7 @@ export const useGenerationStore = create<GenerationState>()((set) => {
           free();
 
           patch(job.id, { phase: "Importing", progress: 100 });
-          const assetId = await importAndPlace(job, media, frame);
+          const assetId = await importAndPlace(job, media, placement);
           patch(job.id, { status: "succeeded", phase: "Done", assetId });
         } catch (error) {
           const cancelled = isAbortError(error);
