@@ -17,10 +17,19 @@ import {
  * provider they belong to — Mooney AI Studios has no server that sees them.
  */
 
-export type ProviderId = "puter" | "anthropic" | "openai" | "opencode" | "opencodeLocal" | "ollama";
+export type ProviderId =
+  | "puter"
+  | "groq"
+  | "anthropic"
+  | "openai"
+  | "opencode"
+  | "opencodeLocal"
+  | "ollama";
 
 export interface ProviderSettings {
   provider: ProviderId;
+  /** Groq Cloud: OpenAI-compatible, fast and with a generous free quota. */
+  groq: { apiKey: string; model: string };
   anthropic: { apiKey: string; model: string };
   /** Also covers OpenRouter, Groq, local servers etc. via the base URL. */
   openai: { apiKey: string; model: string; baseUrl: string };
@@ -33,9 +42,11 @@ export interface ProviderSettings {
 }
 
 const OPENCODE_INFERENCE_URL = "https://opencode.ai/inference/openai/v1";
+const GROQ_INFERENCE_URL = "https://api.groq.com/openai/v1";
 
 export const DEFAULT_SETTINGS: ProviderSettings = {
   provider: "puter",
+  groq: { apiKey: "", model: "llama-3.3-70b-versatile" },
   anthropic: { apiKey: "", model: "claude-sonnet-5-5" },
   openai: { apiKey: "", model: "gpt-5.4-mini", baseUrl: "https://api.openai.com/v1" },
   opencode: { apiKey: "", model: "glm-5.3" },
@@ -45,6 +56,7 @@ export const DEFAULT_SETTINGS: ProviderSettings = {
 
 export const PROVIDER_OPTIONS: { id: ProviderId; label: string }[] = [
   { id: "puter", label: "Puter (free sign-in)" },
+  { id: "groq", label: "Groq (eigener Key)" },
   { id: "opencode", label: "OpenCode Zen (cloud)" },
   { id: "opencodeLocal", label: "OpenCode (local)" },
   { id: "ollama", label: "Ollama (local)" },
@@ -80,6 +92,7 @@ export function loadSettings(): ProviderSettings {
     if (!raw) return DEFAULT_SETTINGS;
     const saved = JSON.parse(raw) as Partial<ProviderSettings>;
     const anthropic = saved.anthropic as Record<string, unknown> | undefined;
+    const groq = saved.groq as Record<string, unknown> | undefined;
     const openai = saved.openai as Record<string, unknown> | undefined;
     const opencode = saved.opencode as Record<string, unknown> | undefined;
     const opencodeLocal = saved.opencodeLocal as Record<string, unknown> | undefined;
@@ -87,6 +100,10 @@ export function loadSettings(): ProviderSettings {
 
     return {
       provider: isProviderId(saved.provider) ? saved.provider : DEFAULT_SETTINGS.provider,
+      groq: {
+        apiKey: readString(groq, "apiKey", DEFAULT_SETTINGS.groq.apiKey),
+        model: readString(groq, "model", DEFAULT_SETTINGS.groq.model),
+      },
       anthropic: {
         apiKey: readString(anthropic, "apiKey", DEFAULT_SETTINGS.anthropic.apiKey),
         model: readString(anthropic, "model", DEFAULT_SETTINGS.anthropic.model),
@@ -130,6 +147,8 @@ export function isProviderReady(settings: ProviderSettings): boolean {
   switch (settings.provider) {
     case "puter":
       return false;
+    case "groq":
+      return Boolean(settings.groq.apiKey.trim() && settings.groq.model.trim());
     case "anthropic":
       return Boolean(settings.anthropic.apiKey.trim() && settings.anthropic.model.trim());
     case "openai":
@@ -379,6 +398,12 @@ function openAISettingsFor(settings: ProviderSettings): OpenAISettings {
   switch (settings.provider) {
     case "openai":
       return settings.openai;
+    case "groq":
+      return {
+        apiKey: settings.groq.apiKey,
+        model: settings.groq.model,
+        baseUrl: GROQ_INFERENCE_URL,
+      };
     case "opencode":
       return {
         apiKey: settings.opencode.apiKey,

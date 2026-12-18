@@ -21,6 +21,7 @@ import { useMusicStore } from "@/features/music/musicStore";
  */
 
 export type ApiKeyId =
+  | "groq"
   | "anthropic"
   | "openai"
   | "google"
@@ -48,6 +49,13 @@ export const API_KEY_SERVICES: {
   hint: string;
   url?: string;
 }[] = [
+  {
+    id: "groq",
+    label: "Groq",
+    group: "Assistant",
+    hint: "Schneller Chat-Assistent mit eigenem Groq-Kontingent",
+    url: "https://console.groq.com/keys",
+  },
   {
     id: "opencode",
     label: "OpenCode Zen",
@@ -121,6 +129,7 @@ type KeyMap = Record<ApiKeyId, string>;
 type Assignments = Record<FunctionId, FunctionAssignment>;
 
 const EMPTY_KEYS: KeyMap = {
+  groq: "",
   anthropic: "",
   openai: "",
   google: "",
@@ -186,6 +195,7 @@ function collectExistingKeys(current: KeyMap): KeyMap {
   const video = loadVideoSettings();
   const music = loadMusicSettings();
   return {
+    groq: current.groq || assistant.groq.apiKey,
     anthropic: current.anthropic || assistant.anthropic.apiKey,
     openai: current.openai || assistant.openai.apiKey,
     google: current.google,
@@ -209,6 +219,7 @@ function currentAssignments(): Assignments {
 /** Which central service a provider uses by default. */
 export function providerService(fn: FunctionId, provider: string): ApiKeyId | null {
   if (fn === "chat") {
+    if (provider === "groq") return "groq";
     if (provider === "anthropic") return "anthropic";
     if (provider === "openai") return "openai";
     if (provider === "opencode") return "opencode";
@@ -240,6 +251,7 @@ function distribute(keys: KeyMap, assignments: Assignments): void {
   assistant.setSettings({
     ...assistant.settings,
     provider: chatProvider,
+    groq: { ...assistant.settings.groq, apiKey: chatKey },
     anthropic: { ...assistant.settings.anthropic, apiKey: chatKey },
     openai: { ...assistant.settings.openai, apiKey: chatKey },
     opencode: { ...assistant.settings.opencode, apiKey: chatKey },

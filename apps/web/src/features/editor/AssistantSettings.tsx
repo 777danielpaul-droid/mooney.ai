@@ -13,6 +13,12 @@ import { useAssistantStore } from "./assistantStore";
 import { useApiKeysStore } from "@/features/settings/apiKeysStore";
 
 const MODEL_OPTIONS: Record<Exclude<ProviderId, "puter">, string[]> = {
+  groq: [
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+  ],
   anthropic: [
     "claude-sonnet-5-5",
     "claude-opus-5-5",
@@ -38,6 +44,7 @@ const MODEL_OPTIONS: Record<Exclude<ProviderId, "puter">, string[]> = {
 const DESCRIPTIONS: Record<ProviderId, string> = {
   puter:
     "Uses your free Puter account. No key needed — sign in from the toolbar or the chat panel.",
+  groq: "Trage deinen eigenen Groq-Key ein (kostenlos erstellbar). Er wird direkt vom Browser an api.groq.com gesendet; die Kontingente laufen über deinen Groq-Account.",
   opencode:
     "Uses an OpenCode Console key sent straight to opencode.ai. Free-tier chat models only work inside OpenCode, so pick a paid model here.",
   opencodeLocal:
@@ -115,6 +122,34 @@ export function AssistantSettings({ onDone }: { onDone: () => void }) {
       <p className="text-text-tertiary text-[11px] leading-relaxed">
         {DESCRIPTIONS[draft.provider]}
       </p>
+
+      {draft.provider === "groq" && (
+        <>
+          <SecretField
+            label="Groq API key"
+            value={draft.groq.apiKey}
+            onChange={(apiKey) => patch("groq", { apiKey })}
+            placeholder="gsk_..."
+            hint={
+              <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">
+                console.groq.com/keys
+              </a>
+            }
+          />
+          <label className="flex flex-col gap-1">
+            <span className="text-text-secondary text-xs">Model</span>
+            <ModelPicker
+              value={draft.groq.model}
+              options={MODEL_OPTIONS.groq}
+              onChange={(model) => patch("groq", { model })}
+              placeholder="llama-3.3-70b-versatile"
+            />
+            <span className="text-text-tertiary text-[11px] leading-relaxed">
+              Muss Tool-Calling unterstützen, damit der Assistent die Timeline bearbeiten kann.
+            </span>
+          </label>
+        </>
+      )}
 
       {draft.provider === "anthropic" && (
         <>
