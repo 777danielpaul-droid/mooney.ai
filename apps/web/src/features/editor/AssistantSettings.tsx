@@ -41,6 +41,15 @@ const MODEL_OPTIONS: Record<Exclude<ProviderId, "puter">, string[]> = {
   ollama: ["llama3.2", "qwen3:8b", "gpt-oss:20b", "mistral", "llama3.1"],
 };
 
+const FREE_MODELS: Partial<Record<ProviderId, string[]>> = {
+  // Groq's free tier covers these (rate-limited quota on your own account).
+  groq: MODEL_OPTIONS.groq,
+  // OpenCode's free-tier models only work inside OpenCode itself, so none here.
+  // Local servers cost nothing to run.
+  opencodeLocal: MODEL_OPTIONS.opencodeLocal,
+  ollama: MODEL_OPTIONS.ollama,
+};
+
 const DESCRIPTIONS: Record<ProviderId, string> = {
   puter:
     "Uses your free Puter account. No key needed — sign in from the toolbar or the chat panel.",
@@ -141,6 +150,7 @@ export function AssistantSettings({ onDone }: { onDone: () => void }) {
             <ModelPicker
               value={draft.groq.model}
               options={MODEL_OPTIONS.groq}
+              freeOptions={FREE_MODELS.groq}
               onChange={(model) => patch("groq", { model })}
               placeholder="llama-3.3-70b-versatile"
             />
@@ -249,6 +259,7 @@ export function AssistantSettings({ onDone }: { onDone: () => void }) {
             <ModelPicker
               value={draft.opencodeLocal.model}
               options={MODEL_OPTIONS.opencodeLocal}
+              freeOptions={FREE_MODELS.opencodeLocal}
               onChange={(model) => patch("opencodeLocal", { model })}
               placeholder="opencode/..."
             />
@@ -275,6 +286,7 @@ export function AssistantSettings({ onDone }: { onDone: () => void }) {
             <ModelPicker
               value={draft.ollama.model}
               options={MODEL_OPTIONS.ollama}
+              freeOptions={FREE_MODELS.ollama}
               onChange={(model) => patch("ollama", { model })}
               placeholder="llama3.2"
             />

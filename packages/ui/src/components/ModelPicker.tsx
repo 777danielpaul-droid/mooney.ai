@@ -8,6 +8,8 @@ export interface ModelPickerProps {
   onChange: (value: string) => void;
   /** Known models for the currently selected provider. */
   options: readonly string[];
+  /** Models from `options` that cost nothing; they get a "Free" badge. */
+  freeOptions?: readonly string[];
   placeholder?: string;
   id?: string;
   className?: string;
@@ -18,17 +20,20 @@ export interface ModelPickerProps {
  *
  * Free typing stays possible — a provider can always offer models this list
  * does not know yet — but the common case is one click and a pick from the
- * catalog instead of remembering an exact model id.
+ * catalog instead of remembering an exact model id. Opening always shows the
+ * full list; it only narrows once the user actually types.
  */
 export function ModelPicker({
   value,
   onChange,
   options,
+  freeOptions,
   placeholder,
   id,
   className,
 }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -47,7 +52,12 @@ export function ModelPicker({
     };
   }, [open]);
 
-  const query = value.trim().toLowerCase();
+  const openAll = () => {
+    setTyped(false);
+    setOpen(true);
+  };
+
+  const query = typed ? value.trim().toLowerCase() : "";
   const visible = query
     ? options.filter((option) => option.toLowerCase().includes(query))
     : options;
@@ -60,10 +70,11 @@ export function ModelPicker({
         value={value}
         placeholder={placeholder}
         autoComplete="off"
-        onFocus={() => setOpen(true)}
-        onClick={() => setOpen(true)}
+        onFocus={openAll}
+        onClick={openAll}
         onChange={(event) => {
           onChange(event.target.value);
+          setTyped(true);
           setOpen(true);
         }}
         className={cn(
@@ -75,7 +86,10 @@ export function ModelPicker({
         type="button"
         aria-label="Verfügbare Modelle anzeigen"
         title="Verfügbare Modelle anzeigen"
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          setTyped(false);
+          setOpen((current) => !current);
+        }}
         className="text-text-tertiary hover:text-text-primary absolute top-1/2 right-1.5 -translate-y-1/2 px-1 text-xs leading-none"
       >
         <span aria-hidden="true">▾</span>
@@ -98,11 +112,16 @@ export function ModelPicker({
                     setOpen(false);
                   }}
                   className={cn(
-                    "hover:bg-accent-muted text-text-secondary hover:text-text-primary w-full rounded-xs px-2 py-1.5 text-left font-mono text-xs transition-colors",
+                    "hover:bg-accent-muted text-text-secondary hover:text-text-primary flex w-full items-center justify-between gap-2 rounded-xs px-2 py-1.5 text-left font-mono text-xs transition-colors",
                     option === value && "text-accent",
                   )}
                 >
-                  {option}
+                  <span className="truncate">{option}</span>
+                  {freeOptions?.includes(option) && (
+                    <span className="bg-accent-muted text-accent shrink-0 rounded-xs px-1.5 py-0.5 font-sans text-[10px] font-semibold tracking-wide uppercase">
+                      Free
+                    </span>
+                  )}
                 </button>
               </li>
             ))
